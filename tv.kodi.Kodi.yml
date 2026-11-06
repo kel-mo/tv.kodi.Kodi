@@ -1004,6 +1004,9 @@ modules:
         path: patches/kodi-gui-subpixel-textures.patch
       - type: patch
         path: patches/kodi-gui-mipmap-textures.patch
+      - type: patch
+        path: patches/kodi-ffmpegimage-icc.patch
+        use-git: true
       - type: file
         path: addon-list.txt
         dest: build/download/
