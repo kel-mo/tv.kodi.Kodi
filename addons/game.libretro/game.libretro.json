@@ -24,6 +24,14 @@
             "commit": "af8979541d4a18b8e8dbeadb79763abe25a27bfc"
         },
         {
+            "type": "patch",
+            "path": "../../patches/game.libretro-vulkan-on-gles.patch"
+        },
+        {
+            "type": "patch",
+            "path": "../../patches/game.libretro-vulkan-early-request.patch"
+        },
+        {
             "type": "file",
             "path": "../../tools/gen-addon-metainfo.sh"
         }
