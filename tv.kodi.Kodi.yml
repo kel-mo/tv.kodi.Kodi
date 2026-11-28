@@ -1029,6 +1029,8 @@ modules:
         path: patches/kodi-inputstream-seektime-null.patch
       - type: patch
         path: patches/kodi-script-invoker-reuse-race.patch
+      - type: patch
+        path: patches/kodi-swig-action-ne.patch
       - type: file
         path: addon-list.txt
         dest: build/download/
