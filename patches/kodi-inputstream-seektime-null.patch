@@ -1,0 +1,37 @@
+From 21c77dfa8791e501da5530a98d5a47e23a3e5486 Mon Sep 17 00:00:00 2001
+From: Kel Modderman <kelvmod@gmail.com>
+Date: Sun, 29 Nov 2026 00:43:38 +1000
+Subject: [PATCH] [VideoPlayer] Don't pass a null startpts to an inputstream
+ add-on
+
+Thumbnail extraction calls SeekTime() without a startpts.
+CInputStreamAddon::SeekTime() forwards the null pointer to the add-on,
+and the dev-kit binds it to the double& of DemuxSeekTime(), so an
+add-on without IPOSTIME that sets startpts crashes Kodi (#30831).
+
+Pass a local instead when the caller wants no startpts.
+
+Assisted-by: Claude
+---
+ xbmc/cores/VideoPlayer/DVDInputStreams/InputStreamAddon.cpp | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/xbmc/cores/VideoPlayer/DVDInputStreams/InputStreamAddon.cpp b/xbmc/cores/VideoPlayer/DVDInputStreams/InputStreamAddon.cpp
+index 53da89facb..0e4771106f 100644
+--- a/xbmc/cores/VideoPlayer/DVDInputStreams/InputStreamAddon.cpp
++++ b/xbmc/cores/VideoPlayer/DVDInputStreams/InputStreamAddon.cpp
+@@ -640,7 +640,10 @@ bool CInputStreamAddon::SeekTime(double time, bool backward, double* startpts)
+     return true;
+   }
+ 
+-  return m_ifc.inputstream->toAddon->demux_seek_time(m_ifc.inputstream, time, backward, startpts);
++  // add-ons receive startpts as a reference, so never pass null
++  double unusedStartPts{DVD_NOPTS_VALUE};
++  return m_ifc.inputstream->toAddon->demux_seek_time(m_ifc.inputstream, time, backward,
++                                                     startpts ? startpts : &unusedStartPts);
+ }
+ 
+ void CInputStreamAddon::AbortDemux()
+-- 
+2.55.0
+
