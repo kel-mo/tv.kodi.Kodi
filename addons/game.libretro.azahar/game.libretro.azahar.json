@@ -1,0 +1,80 @@
+{
+    "name": "game.libretro.azahar",
+    "buildsystem": "cmake-ninja",
+    "build-options": {
+        "no-debuginfo": true,
+        "cflags": "-g0",
+        "cxxflags": "-g0"
+    },
+    "config-opts": [
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DPACKAGE_ZIP=ON",
+        "-DCMAKE_INSTALL_PREFIX=/app/lib/kodi/addons",
+        "-DCMAKE_PREFIX_PATH=/app"
+    ],
+    "sources": [
+        {
+            "type": "git",
+            "url": "https://github.com/kodi-game/game.libretro.azahar",
+            "commit": "d69596e7078ce80973bb41efb250004e485925a2"
+        },
+        {
+            "type": "file",
+            "path": "../../tools/gen-addon-metainfo.sh"
+        }
+    ],
+    "modules": [
+        {
+            "name": "libretro-azahar",
+            "buildsystem": "cmake-ninja",
+            "builddir": true,
+            "build-options": {
+                "no-debuginfo": true,
+                "cflags": "-g0",
+                "cxxflags": "-g0 -DUSING_GLES"
+            },
+            "config-opts": [
+                "-DCMAKE_BUILD_TYPE=Release",
+                "-DENABLE_LIBRETRO=ON",
+                "-DENABLE_OPENGL=ON",
+                "-DENABLE_VULKAN=OFF",
+                "-DENABLE_TESTS=OFF",
+                "-DENABLE_LTO=OFF"
+            ],
+            "post-install": [
+                "strip /app/lib/libretro/azahar_libretro.so"
+            ],
+            "cleanup": [
+                "/lib/libretro"
+            ],
+            "sources": [
+                {
+                    "type": "archive",
+                    "url": "https://github.com/azahar-emu/azahar/releases/download/2127.0.1/azahar-unified-source-2127.0.1.tar.xz",
+                    "sha256": "303304254e3847821017fd091a5e3cbfd754727b6efac1f4ed2a9f3ef34eb881",
+                    "x-checker-data": {
+                        "type": "json",
+                        "url": "https://api.github.com/repos/azahar-emu/azahar/releases/latest",
+                        "version-query": ".tag_name",
+                        "url-query": "\"https://github.com/azahar-emu/azahar/releases/download/\" + .tag_name + \"/azahar-unified-source-\" + .tag_name + \".tar.xz\""
+                    }
+                },
+                {
+                    "type": "file",
+                    "url": "https://raw.githubusercontent.com/kodi-game/game.libretro.azahar/d69596e7078ce80973bb41efb250004e485925a2/depends/common/azahar/0001-cmake-Install-the-Azahar-libretro-core.patch",
+                    "sha256": "8dd4aca8be2d72bbece1e475b9e9dabdf57cf73ee84e6e4b0ecef8023223c5d2",
+                    "dest-filename": "0001-cmake-Install-the-Azahar-libretro-core.patch"
+                },
+                {
+                    "type": "shell",
+                    "commands": [
+                        "patch -p1 < 0001-cmake-Install-the-Azahar-libretro-core.patch"
+                    ]
+                }
+            ]
+        }
+    ],
+    "post-install": [
+        "bash $FLATPAK_BUILDER_BUILDDIR/gen-addon-metainfo.sh game.libretro.azahar"
+    ]
+}

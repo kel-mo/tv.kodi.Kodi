@@ -864,6 +864,7 @@ modules:
   - addons/game.libretro.2048/game.libretro.2048.json
   - addons/game.libretro.a5200/game.libretro.a5200.json
   - addons/game.libretro.atari800/game.libretro.atari800.json
+  - addons/game.libretro.azahar/game.libretro.azahar.json
   - addons/game.libretro.beetle-bsnes/game.libretro.beetle-bsnes.json
   - addons/game.libretro.beetle-gba/game.libretro.beetle-gba.json
   - addons/game.libretro.beetle-lynx/game.libretro.beetle-lynx.json
@@ -1262,6 +1263,11 @@ add-extensions:
     bundle: true
     autodelete: true
     no-autodownload: false
+  tv.kodi.Kodi.Addon.game.libretro.azahar:
+    directory: lib/kodi/addons/game.libretro.azahar
+    bundle: true
+    autodelete: true
+    no-autodownload: true
   tv.kodi.Kodi.Addon.game.libretro.beetle-bsnes:
     directory: lib/kodi/addons/game.libretro.beetle-bsnes
     bundle: true
