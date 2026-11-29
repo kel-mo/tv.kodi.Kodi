@@ -19,7 +19,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.cemu",
-            "commit": "4e945ce99d17a060d7faba2f3738695f6bfb94a4"
+            "commit": "bbf0c6fe146edcf323a25639a5e2ca653e8879f1"
         }
     ],
     "modules": [
@@ -27,7 +27,9 @@
             "name": "boost",
             "buildsystem": "simple",
             "build-options": {
-                "no-debuginfo": true
+                "no-debuginfo": true,
+                "cflags": "-g0",
+                "cxxflags": "-g0"
             },
             "build-commands": [
                 "./bootstrap.sh --prefix=/app --with-libraries=filesystem,nowide,program_options",
@@ -69,13 +71,20 @@
                     "url": "https://github.com/Tencent/rapidjson/archive/73063f5002612c6bf64fe24f851cd5cc0d83eef9.tar.gz",
                     "sha256": "896eb817fb2bc62a0a84ca65fac3e3c385b410e6dbf70d69c411e25776663e39"
                 }
-            ]
+            ],
+            "build-options": {
+                "no-debuginfo": true,
+                "cflags": "-g0",
+                "cxxflags": "-g0"
+            }
         },
         {
             "name": "libzip",
             "buildsystem": "cmake-ninja",
             "build-options": {
-                "no-debuginfo": true
+                "no-debuginfo": true,
+                "cflags": "-g0",
+                "cxxflags": "-g0"
             },
             "config-opts": [
                 "-DCMAKE_BUILD_TYPE=Release",
