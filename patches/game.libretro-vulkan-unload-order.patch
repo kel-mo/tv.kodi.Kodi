@@ -1,0 +1,185 @@
+From 75fca7b688ef33b3e2ae2e8b8106b8e4eef1362f Mon Sep 17 00:00:00 2001
+From: Kel Modderman <kelvmod@gmail.com>
+Date: Sun, 29 Nov 2026 15:17:44 +1000
+Subject: [PATCH] Keep the Vulkan device until the core has unloaded its game
+
+Kodi destroys the hardware context before it unloads the game, and the
+bridge tore its Vulkan device down together with the context. A core
+can use the device until retro_unload_game() returns, as RetroArch
+keeps it that long. Azahar shuts its Vulkan renderer down there, so
+its worker thread submitted to a destroyed device and Kodi crashed on
+every stop.
+
+Free only what lives in the GL context when it is destroyed, and tear
+the Vulkan side down once the game is unloaded.
+
+Assisted-by: Claude
+---
+ src/client.cpp                        |  2 ++
+ src/video/vulkan/IVulkanBridge.h      |  7 ++++++-
+ src/video/vulkan/NullVulkanBridge.cpp |  1 +
+ src/video/vulkan/VulkanBridge.cpp     | 30 +++++++++++++++++++++++----
+ src/video/vulkan/VulkanBridge.h       |  3 +++
+ 5 files changed, 38 insertions(+), 5 deletions(-)
+
+diff --git a/src/client.cpp b/src/client.cpp
+index 64d29a7..46ac13b 100644
+--- a/src/client.cpp
++++ b/src/client.cpp
+@@ -15,6 +15,7 @@
+ #include "libretro/LibretroEnvironment.h"
+ #include "log/Log.h"
+ #include "log/LogAddon.h"
++#include "video/vulkan/IVulkanBridge.h"
+ #include "GameInfoLoader.h"
+ 
+ #include "client.h"
+@@ -340,6 +341,7 @@ GAME_ERROR CGameLibRetro::UnloadGame()
+ 
+   CCheevos::Get().Deinitialize();
+   m_client.retro_unload_game();
++  VulkanBridge().GameUnloaded();
+   m_contentLoaded = false;
+ 
+   CLibretroEnvironment::Get().CloseStreams();
+diff --git a/src/video/vulkan/IVulkanBridge.h b/src/video/vulkan/IVulkanBridge.h
+index 9cc6c15..fe84cb5 100644
+--- a/src/video/vulkan/IVulkanBridge.h
++++ b/src/video/vulkan/IVulkanBridge.h
+@@ -46,10 +46,15 @@ namespace LIBRETRO
+     virtual bool ContextReset() = 0;
+ 
+     /*!
+-     * \brief Tear the bridge down as Kodi destroys the context
++     * \brief Free what lives in the GL context as Kodi destroys it
+      */
+     virtual void ContextDestroy() = 0;
+ 
++    /*!
++     * \brief Tear the bridge down once the core has unloaded its game
++     */
++    virtual void GameUnloaded() = 0;
++
+     /*!
+      * \return The retro_hw_render_interface_vulkan, or nullptr while the bridge isn't running
+      */
+diff --git a/src/video/vulkan/NullVulkanBridge.cpp b/src/video/vulkan/NullVulkanBridge.cpp
+index 2e2f479..b0b6023 100644
+--- a/src/video/vulkan/NullVulkanBridge.cpp
++++ b/src/video/vulkan/NullVulkanBridge.cpp
+@@ -22,6 +22,7 @@ public:
+   void SetNegotiation(const retro_hw_render_context_negotiation_interface*) override {}
+   bool ContextReset() override { return true; }
+   void ContextDestroy() override {}
++  void GameUnloaded() override {}
+   const retro_hw_render_interface* Interface() const override { return nullptr; }
+   bool Present(unsigned int, unsigned int, uintptr_t) override { return false; }
+   void Dupe() override {}
+diff --git a/src/video/vulkan/VulkanBridge.cpp b/src/video/vulkan/VulkanBridge.cpp
+index 9f334b5..b0804d9 100644
+--- a/src/video/vulkan/VulkanBridge.cpp
++++ b/src/video/vulkan/VulkanBridge.cpp
+@@ -742,9 +742,13 @@ void CVulkanBridge::DestroyFrames()
+ 
+ bool CVulkanBridge::ContextReset()
+ {
+-  if (!m_requested || m_created)
++  if (!m_requested || (m_created && !m_contextDestroyed))
+     return true;
+ 
++  // Kodi destroyed the context while the game kept running
++  if (m_created)
++    Teardown(true);
++
+   if (!LoadLibraries() || !CreateDevice() || !CreateFrames())
+   {
+     Teardown(true);
+@@ -775,9 +779,21 @@ bool CVulkanBridge::ContextReset()
+   return true;
+ }
+ 
++// A core can use the device until retro_unload_game() returns, so only what
++// lives in the GL context goes now
+ void CVulkanBridge::ContextDestroy()
+ {
+-  if (m_requested)
++  if (!m_created || m_contextDestroyed)
++    return;
++
++  for (Frame& frame : m_frames)
++    ReleaseGl(frame);
++  m_contextDestroyed = true;
++}
++
++void CVulkanBridge::GameUnloaded()
++{
++  if (m_created)
+     Teardown(true);
+ }
+ 
+@@ -813,6 +829,7 @@ void CVulkanBridge::Teardown(bool coreLoaded)
+   m_signalSemaphore = VK_NULL_HANDLE;
+   m_interface = {};
+   m_created = false;
++  m_contextDestroyed = false;
+ }
+ 
+ // Kodi can drop the context without destroying it, then the core is unloaded
+@@ -962,7 +979,7 @@ bool CVulkanBridge::CreateExportImage(Frame& frame, unsigned int width, unsigned
+   return true;
+ }
+ 
+-void CVulkanBridge::DestroyExportImage(Frame& frame)
++void CVulkanBridge::ReleaseGl(Frame& frame)
+ {
+   if (m_gl && m_gl->GetCurrentContext() != EGL_NO_CONTEXT)
+   {
+@@ -979,6 +996,11 @@ void CVulkanBridge::DestroyExportImage(Frame& frame)
+   frame.framebuffer = 0;
+   frame.texture = 0;
+   frame.eglImage = nullptr;
++}
++
++void CVulkanBridge::DestroyExportImage(Frame& frame)
++{
++  ReleaseGl(frame);
+ 
+   if (frame.image)
+     m_vk->DestroyImage(m_device, frame.image, nullptr);
+@@ -1051,7 +1073,7 @@ bool CVulkanBridge::Present(unsigned int width, unsigned int height, uintptr_t f
+     return false;
+ 
+   // nothing to copy, but the core's work and semaphore still go out
+-  if (!m_haveImage || width == 0 || height == 0 || framebuffer == 0)
++  if (m_contextDestroyed || !m_haveImage || width == 0 || height == 0 || framebuffer == 0)
+   {
+     SubmitCoreWork();
+     return false;
+diff --git a/src/video/vulkan/VulkanBridge.h b/src/video/vulkan/VulkanBridge.h
+index 586cbcf..71f1129 100644
+--- a/src/video/vulkan/VulkanBridge.h
++++ b/src/video/vulkan/VulkanBridge.h
+@@ -36,6 +36,7 @@ namespace LIBRETRO
+ 
+     bool ContextReset() override;
+     void ContextDestroy() override;
++    void GameUnloaded() override;
+     const retro_hw_render_interface* Interface() const override;
+ 
+     bool Present(unsigned int width, unsigned int height, uintptr_t framebuffer) override;
+@@ -64,6 +65,7 @@ namespace LIBRETRO
+     };
+ 
+     void Teardown(bool coreLoaded);
++    void ReleaseGl(Frame& frame);
+     bool LoadLibraries();
+     bool CreateInstance(const VkApplicationInfo* appInfo, bool byCore);
+     std::vector<uint64_t> SharedModifiers(VkPhysicalDevice gpu);
+@@ -102,6 +104,7 @@ namespace LIBRETRO
+     bool m_requested = false;
+     bool m_loadFailed = false;
+     bool m_created = false;
++    bool m_contextDestroyed = false;
+     const retro_hw_render_context_negotiation_interface_vulkan* m_negotiation = nullptr;
+     bool m_deviceByCore = false;
+     bool m_headless = false; // the instance has VK_EXT_headless_surface
