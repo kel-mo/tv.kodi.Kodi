@@ -1,0 +1,66 @@
+{
+    "name": "game.libretro.fbneo",
+    "buildsystem": "cmake-ninja",
+    "build-options": {
+        "no-debuginfo": true,
+        "cflags": "-g0",
+        "cxxflags": "-g0"
+    },
+    "config-opts": [
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DPACKAGE_ZIP=ON",
+        "-DCMAKE_INSTALL_PREFIX=/app/lib/kodi/addons",
+        "-DCMAKE_PREFIX_PATH=/app"
+    ],
+    "sources": [
+        {
+            "type": "git",
+            "url": "https://github.com/kodi-game/game.libretro.fbneo",
+            "commit": "4273a357678ff0fd0c2c78662cdbefc3d7401841"
+        },
+        {
+            "type": "file",
+            "path": "../../tools/gen-addon-metainfo.sh"
+        }
+    ],
+    "modules": [
+        {
+            "name": "libretro-fbneo",
+            "buildsystem": "simple",
+            "build-options": {
+                "no-debuginfo": true,
+                "cflags": "-g0",
+                "cxxflags": "-g0"
+            },
+            "build-commands": [
+                "make -j$FLATPAK_BUILDER_N_JOBS -C src/burner/libretro GIT_VERSION= platform=unix",
+                "install -s -D -m 755 src/burner/libretro/fbneo_libretro.so /app/lib/libretro/fbneo_libretro.so"
+            ],
+            "cleanup": [
+                "/lib/libretro"
+            ],
+            "sources": [
+                {
+                    "type": "archive",
+                    "url": "https://github.com/libretro/FBNeo/archive/9c6d05d00476de561ffb50928b9a2fed73142dea.tar.gz",
+                    "sha256": "d3d8df110e05d2d071bed9c4074b7bb1b5904bf158d534b693e1f2a82f00f83d"
+                },
+                {
+                    "type": "file",
+                    "url": "https://raw.githubusercontent.com/kodi-game/game.libretro.fbneo/4273a357678ff0fd0c2c78662cdbefc3d7401841/depends/common/fbneo/0001-Disable-patched-romsets-by-default.patch",
+                    "sha256": "86c06c5d521bf7d0ab29756ab481acd3d211e37e9377d08e7d5db66539b946d6",
+                    "dest-filename": "0001-Disable-patched-romsets-by-default.patch"
+                },
+                {
+                    "type": "shell",
+                    "commands": [
+                        "patch -p1 < 0001-Disable-patched-romsets-by-default.patch"
+                    ]
+                }
+            ]
+        }
+    ],
+    "post-install": [
+        "bash $FLATPAK_BUILDER_BUILDDIR/gen-addon-metainfo.sh game.libretro.fbneo"
+    ]
+}

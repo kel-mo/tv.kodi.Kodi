@@ -48,6 +48,7 @@ game.libretro.cemu
 game.libretro.dolphin
 game.libretro.dosbox
 game.libretro.dosbox-pure
+game.libretro.fbneo
 game.libretro.fceumm
 game.libretro.flycast
 game.libretro.fuse

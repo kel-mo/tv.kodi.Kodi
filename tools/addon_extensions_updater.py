@@ -25,6 +25,7 @@ EXTRA_CLEANUP = ["  - mkdir -p ${FLATPAK_DEST}/share/kodi/extra\n"]
 # not auto-downloaded: embedded system ROMs, non-commercial licences, scummvm's size
 OPT_IN = (
     "game.libretro.cap32",
+    "game.libretro.fbneo",
     "game.libretro.fuse",
     "game.libretro.genplus",
     "game.libretro.mame2000",
