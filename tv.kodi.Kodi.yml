@@ -162,8 +162,8 @@ modules:
       - /bin
     sources:
       - type: archive
-        url: https://github.com/FFmpeg/FFmpeg/archive/refs/tags/n9.0.2.tar.gz
-        sha512: 21bf3fbcdfd2f41ea6edeab40433fecfe362b09ecaa177a652471b54f9357011b4f74dab18245ab1c26f1a473b94205490baecb42289afd2effd603cd0b22b59
+        url: https://github.com/FFmpeg/FFmpeg/archive/refs/tags/n9.0.3.tar.gz
+        sha512: a7d1ec2467b9bea8a4a76448748be0fdc268fa2ee5423e9d491d9d07b7b6fb9ac8f984f4f24437593adcd053dea61a9fb3c86e508a62b76681006e197ca46398
         x-checker-data:
           type: anitya
           project-id: 5405
@@ -460,8 +460,8 @@ modules:
       - --disable-static
     sources:
       - type: archive
-        url: https://ftp.gnu.org/gnu/libmicrohttpd/libmicrohttpd-1.0.10.tar.gz
-        sha256: 04bfe8ef75db7d629a33de767599765cecadc56274a39822d5d081030d577685
+        url: https://ftp.gnu.org/gnu/libmicrohttpd/libmicrohttpd-1.0.11.tar.gz
+        sha256: f227a044b75688e449b58ddedf0582255cc562899ff69f173a8ef76439744b4e
         x-checker-data:
           type: anitya
           project-id: 1658
