@@ -1,0 +1,25 @@
+From 4cb349b405096bb47f8426dde046163c0e52e710 Mon Sep 17 00:00:00 2001
+From: Kel Modderman <kelvmod@gmail.com>
+Date: Sun, 29 Nov 2026 14:02:10 +1000
+Subject: [PATCH] Default to the large screen layout
+
+The default layout stacks the two screens, which leaves the top screen
+small on a TV. The large screen layout keeps the top screen big with
+the bottom screen beside it.
+---
+ game.libretro.azahar/resources/settings.xml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/game.libretro.azahar/resources/settings.xml b/game.libretro.azahar/resources/settings.xml
+index e1aef70..03083e7 100644
+--- a/game.libretro.azahar/resources/settings.xml
++++ b/game.libretro.azahar/resources/settings.xml
+@@ -275,7 +275,7 @@
+ 			<group id="1">
+ 				<setting id="citra_layout_option" type="string" label="30121" help="30122">
+ 					<level>0</level>
+-					<default>default</default>
++					<default>large_screen</default>
+ 					<constraints>
+ 						<options>
+ 							<option label="30123">default</option>

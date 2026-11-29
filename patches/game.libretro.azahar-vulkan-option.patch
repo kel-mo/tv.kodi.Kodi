@@ -1,0 +1,36 @@
+From 97eb25bb6fe99be299779439edb11986a422e269 Mon Sep 17 00:00:00 2001
+From: Kel Modderman <kelvmod@gmail.com>
+Date: Sun, 29 Nov 2026 12:06:25 +1000
+Subject: [PATCH] Offer the Vulkan renderer in the Graphics API setting
+
+The core lists Vulkan among its graphics APIs when it is built with
+ENABLE_VULKAN, but the setting only offered Auto, OpenGL and Software.
+---
+ .../resources/language/resource.language.en_gb/strings.po     | 4 ++++
+ game.libretro.azahar/resources/settings.xml                   | 1 +
+ 2 files changed, 5 insertions(+)
+
+diff --git a/game.libretro.azahar/resources/language/resource.language.en_gb/strings.po b/game.libretro.azahar/resources/language/resource.language.en_gb/strings.po
+index 564a9fe..ea273ae 100644
+--- a/game.libretro.azahar/resources/language/resource.language.en_gb/strings.po
++++ b/game.libretro.azahar/resources/language/resource.language.en_gb/strings.po
+@@ -853,3 +853,7 @@ msgstr ""
+ msgctxt "#30207"
+ msgid "Adjust sensitivity of motion controls (gyroscope/accelerometer)."
+ msgstr ""
++
++msgctxt "#30208"
++msgid "Vulkan"
++msgstr ""
+diff --git a/game.libretro.azahar/resources/settings.xml b/game.libretro.azahar/resources/settings.xml
+index 34cac83..e1aef70 100644
+--- a/game.libretro.azahar/resources/settings.xml
++++ b/game.libretro.azahar/resources/settings.xml
+@@ -142,6 +142,7 @@
+ 					<constraints>
+ 						<options>
+ 							<option label="30035">Auto</option>
++							<option label="30208">Vulkan</option>
+ 							<option label="30073">OpenGL</option>
+ 							<option label="30074">Software</option>
+ 						</options>
