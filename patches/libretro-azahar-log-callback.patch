@@ -1,0 +1,22 @@
+--- a/src/common/logging/backend.cpp
++++ b/src/common/logging/backend.cpp
+@@ -105,6 +105,10 @@
+ 
+     void EnableForStacktrace() override {}
+ 
++    void SetCallback(retro_log_printf_t new_callback) {
++        callback = new_callback;
++    }
++
+ private:
+     retro_log_printf_t callback = nullptr;
+ };
+@@ -276,6 +280,8 @@
+ #ifdef HAVE_LIBRETRO
+     static void Initialize(retro_log_printf_t callback) {
+         if (instance) {
++            // The frontend may have been reloaded since, so the old callback can be gone
++            instance->libretro_backend.SetCallback(callback);
+             LOG_WARNING(Log, "Reinitializing logging backend");
+             return;
+         }
