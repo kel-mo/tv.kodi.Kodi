@@ -1,0 +1,31 @@
+From 1db1768c8ab737ba0e63f5b9420307b374db6add Mon Sep 17 00:00:00 2001
+From: Kel Modderman <kelvmod@gmail.com>
+Date: Sun, 29 Nov 2026 21:05:45 +1000
+Subject: [PATCH] Require the 3DS controller profile
+
+The topology's only port accepts game.controller.3ds, but the add-on
+imports only game.libretro. Kodi only installs the profiles an add-on
+imports, and it drops a controller it doesn't have from the port, so
+on a clean system the port has no controller to connect and input
+does not reach the core, although the game boots and renders.
+
+Assisted-by: Claude
+---
+ game.libretro.azahar/addon.xml.in | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/game.libretro.azahar/addon.xml.in b/game.libretro.azahar/addon.xml.in
+index 1184bb3..dbbce3f 100644
+--- a/game.libretro.azahar/addon.xml.in
++++ b/game.libretro.azahar/addon.xml.in
+@@ -5,6 +5,7 @@
+ 		provider-name="Azahar Emulator">
+ 	<requires>
+ 		<import addon="game.libretro" version="1.0.0"/>
++		<import addon="game.controller.3ds" version="1.0.0"/>
+ 	</requires>
+ 	<extension point="kodi.gameclient"
+ 			library_@PLATFORM@="@LIBRARY_FILENAME@">
+-- 
+2.55.0
+

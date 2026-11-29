@@ -27,6 +27,10 @@
             "path": "../../patches/game.libretro.azahar-large-screen-layout.patch"
         },
         {
+            "type": "patch",
+            "path": "../../patches/game.libretro.azahar-controller-3ds.patch"
+        },
+        {
             "type": "file",
             "path": "../../tools/gen-addon-metainfo.sh"
         }
