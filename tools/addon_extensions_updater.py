@@ -22,8 +22,9 @@ EXTRA_EXTENSIONS = """\
 """
 EXTRA_CLEANUP = ["  - mkdir -p ${FLATPAK_DEST}/share/kodi/extra\n"]
 
-# not auto-downloaded: embedded system ROMs, non-commercial licences, scummvm's size
+# not auto-downloaded: embedded system ROMs, non-commercial licences, size (over 40 MB)
 OPT_IN = (
+    "game.libretro.azahar",
     "game.libretro.cap32",
     "game.libretro.fbneo",
     "game.libretro.fuse",

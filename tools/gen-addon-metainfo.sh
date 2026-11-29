@@ -38,7 +38,7 @@ esac
 case "${license}" in
     GPLv2|GPLv2+|GPL2|"GPL v2.0"|"GNU General Public License. Version 2, June 1991")
         license="GPL-2.0-or-later" ;;
-    GPLv3|GPL3)
+    GPLv3|GPLv3+|GPL3)
         license="GPL-3.0-or-later" ;;
     LGPLv2.1|LGPLv2.1+|LGPL-2.1)
         license="LGPL-2.1-or-later" ;;

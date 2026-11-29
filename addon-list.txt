@@ -29,6 +29,7 @@ game.libretro
 game.libretro.2048
 game.libretro.a5200
 game.libretro.atari800
+game.libretro.azahar
 game.libretro.beetle-bsnes
 game.libretro.beetle-gba
 game.libretro.beetle-lynx
