@@ -82,6 +82,10 @@
                     "commands": [
                         "patch -p1 < 0001-cmake-Install-the-Azahar-libretro-core.patch"
                     ]
+                },
+                {
+                    "type": "patch",
+                    "path": "../../patches/libretro-azahar-log-callback.patch"
                 }
             ]
         }
