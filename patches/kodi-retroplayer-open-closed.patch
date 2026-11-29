@@ -1,0 +1,33 @@
+From 201dede9e853469a52b22ff1c5c0a0c19cea1e9f Mon Sep 17 00:00:00 2001
+From: Kel Modderman <kelvmod@gmail.com>
+Date: Sun, 29 Nov 2026 21:04:24 +1000
+Subject: [PATCH] [RetroPlayer] Fix a crash when Kodi quits while a game is
+ opening
+
+A dialog shown while the game client initializes, such as the one that
+offers to enable a disabled dependency, runs the message loop. When
+Kodi quits from there, CloseFile() resets the process info, and the
+failure path of Open() then dereferences it.
+
+Assisted-by: Claude
+---
+ xbmc/cores/RetroPlayer/RetroPlayer.cpp | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/xbmc/cores/RetroPlayer/RetroPlayer.cpp b/xbmc/cores/RetroPlayer/RetroPlayer.cpp
+index e924796691..0b28b18ee2 100644
+--- a/xbmc/cores/RetroPlayer/RetroPlayer.cpp
++++ b/xbmc/cores/RetroPlayer/RetroPlayer.cpp
+@@ -218,7 +218,8 @@ bool CRetroPlayer::Open(const CFileItem& file, const CPlayerOptions& options)
+       m_gameClient->Unload();
+     m_gameClient.reset();
+     m_streamManager.reset();
+-    m_processInfo->GetDisplayPacing().SetRefreshRateSource({});
++    if (m_processInfo)
++      m_processInfo->GetDisplayPacing().SetRefreshRateSource({});
+     m_displayClock.reset();
+   }
+ 
+-- 
+2.55.0
+

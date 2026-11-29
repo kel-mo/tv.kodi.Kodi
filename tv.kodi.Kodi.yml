@@ -1033,6 +1033,8 @@ modules:
         path: patches/kodi-script-invoker-reuse-race.patch
       - type: patch
         path: patches/kodi-swig-action-ne.patch
+      - type: patch
+        path: patches/kodi-retroplayer-open-closed.patch
       - type: file
         path: addon-list.txt
         dest: build/download/
