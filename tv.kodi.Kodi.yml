@@ -1035,6 +1035,8 @@ modules:
         path: patches/kodi-retroplayer-open-closed.patch
       - type: patch
         path: patches/kodi-skin-reload-stopping.patch
+      - type: patch
+        path: patches/kodi-wayland-dma-pool-gate.patch
       - type: file
         path: addon-list.txt
         dest: build/download/
