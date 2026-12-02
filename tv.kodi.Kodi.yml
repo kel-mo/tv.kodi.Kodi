@@ -1039,6 +1039,8 @@ modules:
         path: patches/kodi-skin-reload-stopping.patch
       - type: patch
         path: patches/kodi-wayland-dma-pool-gate.patch
+      - type: patch
+        path: patches/kodi-pp-sysmem-buffers.patch
       - type: file
         path: addon-list.txt
         dest: build/download/
