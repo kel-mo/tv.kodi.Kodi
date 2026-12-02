@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/xbmc/screensaver.asterwave",
-            "commit": "a153fec822eef31264e2ccff936fe61afcb9134a"
+            "commit": "82a3d49c9ff66e4895bfc99cec384e51bb2c582b"
         },
         {
             "type": "file",

@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/xbmc/audiodecoder.sidplay",
-            "commit": "b8db806c77de045eb4397e2701bf68c3f5da7b24"
+            "commit": "97c9cf94d2aaaa13e6b8dee677c8fb6363a6684a"
         },
         {
             "type": "file",

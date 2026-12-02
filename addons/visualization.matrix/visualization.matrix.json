@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/xbmc/visualization.matrix",
-            "commit": "f51dcc44e0d080fa965531b72c68586130bef942"
+            "commit": "e28964f8dd876b1b530ef6095d8c7312e14e47af"
         },
         {
             "type": "file",

@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/xbmc/audiodecoder.ncsf",
-            "commit": "e0f8d24a67c888db03bae76bfed545a577bef2c9"
+            "commit": "be56d0220b2586e016fd357e120427baec31144d"
         },
         {
             "type": "file",

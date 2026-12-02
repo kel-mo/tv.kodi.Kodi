@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/xbmc/audiodecoder.modplug",
-            "commit": "4963980a8afa7380956602e61aeef006acb2a724"
+            "commit": "dcc31a0fa389bb68c3cb4f86b008120f0c2fb810"
         },
         {
             "type": "file",

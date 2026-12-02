@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/xbmc/vfs.sftp",
-            "commit": "a0db2e7ca1d59e9cc352599a0609059db94bade5"
+            "commit": "e67278bcf4b9c5c17e2e2cb12390aac4be117450"
         },
         {
             "type": "file",

@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/xbmc/screensaver.shadertoy",
-            "commit": "8c2afc30fb0917fd48e7da0e521a2160e5506eac"
+            "commit": "bfa3dd687509ca62aa405be495813227dbc96d06"
         },
         {
             "type": "file",

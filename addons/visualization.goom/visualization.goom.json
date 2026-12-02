@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/xbmc/visualization.goom",
-            "commit": "42cc69badd37d500bc2767ffb0703444697645d8"
+            "commit": "12346e8e788afe22a76b013fd00e471423871043"
         },
         {
             "type": "file",

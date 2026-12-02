@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/xbmc/audiodecoder.stsound",
-            "commit": "28284fb027b59b4508e5e4fa19a5dee0fcb223b5"
+            "commit": "e7009cd9df4d5cad148cff35a73392e0c7d61b79"
         },
         {
             "type": "file",

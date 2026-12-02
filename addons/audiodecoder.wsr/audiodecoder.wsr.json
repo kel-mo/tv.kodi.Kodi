@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/xbmc/audiodecoder.wsr",
-            "commit": "6312caf766cc1e4d540af71619e0ef689ae49314"
+            "commit": "c64fe78220cbe7b0667c927eb63ea4ee96264e5e"
         },
         {
             "type": "file",

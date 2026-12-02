@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/xbmc/imagedecoder.raw",
-            "commit": "2b4a9ef71ea7e589c5fb8bca3d11ec8a2b74e569"
+            "commit": "fd25f77181ad69f617eac1f9fe39eef93736333d"
         },
         {
             "type": "file",

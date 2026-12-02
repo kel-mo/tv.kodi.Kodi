@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-pvr/pvr.dvblink",
-            "commit": "e6bd0d55c6f1c2a96d03b186c66d1c52b91d2621"
+            "commit": "565d33a54235891130c96f684881c3dececc8b23"
         },
         {
             "type": "file",

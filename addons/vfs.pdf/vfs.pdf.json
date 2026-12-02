@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/xbmc/vfs.pdf",
-            "commit": "9ee40dcdc7fb3ecdea4fd82afa061a1448d4ab0f"
+            "commit": "07b1be50329a4ab1097265fe168984f8c24f98cc"
         },
         {
             "type": "file",

@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/xbmc/screensaver.greynetic",
-            "commit": "fe1820605b9a759a1c34a76175e43774a690d59f"
+            "commit": "ee4e1723e14ad0fd78ff9c4c2d16381e529944f1"
         },
         {
             "type": "file",
