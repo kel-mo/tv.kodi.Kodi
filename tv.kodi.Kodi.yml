@@ -1043,6 +1043,8 @@ modules:
         path: patches/kodi-wayland-dma-pool-gate.patch
       - type: patch
         path: patches/kodi-pp-sysmem-buffers.patch
+      - type: patch
+        path: patches/kodi-gles-bob-null-shader.patch
       - type: file
         path: addon-list.txt
         dest: build/download/
