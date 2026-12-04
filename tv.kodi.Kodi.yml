@@ -1045,6 +1045,8 @@ modules:
         path: patches/kodi-pp-sysmem-buffers.patch
       - type: patch
         path: patches/kodi-gles-bob-null-shader.patch
+      - type: patch
+        path: patches/kodi-gles-bob-full-frame.patch
       - type: file
         path: addon-list.txt
         dest: build/download/
