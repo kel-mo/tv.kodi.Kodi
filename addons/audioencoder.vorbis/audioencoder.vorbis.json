@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/xbmc/audioencoder.vorbis",
-            "commit": "92152fc148872f02e9a296eb511af514f2f58127"
+            "commit": "5b3358a1367b1c57519377237e14dec0cad19307"
         },
         {
             "type": "file",

@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-pvr/pvr.mediaportal.tvserver",
-            "commit": "f58c56f99dd89dfe7bec516f9df7dea1ba68468a"
+            "commit": "62332accd6b3900a56514c0887d6a38ea92139a6"
         },
         {
             "type": "file",

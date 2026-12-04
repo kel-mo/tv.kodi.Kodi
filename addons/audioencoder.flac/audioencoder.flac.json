@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/xbmc/audioencoder.flac",
-            "commit": "6fe3a8e2f0f74ac92af3b0f6c355ed13ab37c246"
+            "commit": "0fe2d99375551ad7d780f81b5c56c17574a45114"
         },
         {
             "type": "file",
