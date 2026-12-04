@@ -1,7 +1,7 @@
-From 7331e079d870f25dc38fe6ef2a350ecb81eb5e78 Mon Sep 17 00:00:00 2001
+From 85d6b1ab80bd1ee7ed7073ab6f6726c2e8bbaa9e Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Markus=20H=C3=A4rer?= <markus.haerer@gmx.net>
 Date: Thu, 3 Dec 2026 18:47:36 +0100
-Subject: [PATCH 1/3] [GLES] Fix Bob and Blend deinterlacing for formats
+Subject: [PATCH 1/4] [GLES] Fix Bob and Blend deinterlacing for formats
  without field textures
 
 Only NV12 is uploaded as separate fields. Since 934c2c520bb the other
@@ -11,7 +11,7 @@ their fields from the full frame with the bob shader, in the multipass
 path as well, and pass the bob shader the field it expects: it picks the
 even lines for 0, which is the top field.
 
-(cherry picked from commit 3dbbf6c4199b4b3c10b3d1f99aff5a8c1cbbdb72)
+(cherry picked from commit dd97b94decc4193e71d65939b84ac66b6aa27b37)
 ---
  .../VideoRenderers/LinuxRendererGLES.cpp      | 22 ++++++++++++++-----
  .../VideoRenderers/LinuxRendererGLES.h        |  1 +
@@ -103,17 +103,17 @@ index f719b5a69c..9b1ce0b66a 100644
 2.55.0
 
 
-From 41bd54fa42b63b2b90988552fecd01a1ff17c7b6 Mon Sep 17 00:00:00 2001
+From 6c5f55c41e7f18900b75966e4ba59142dda663d7 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Markus=20H=C3=A4rer?= <markus.haerer@gmx.net>
 Date: Thu, 3 Dec 2026 20:44:26 +0100
-Subject: [PATCH 2/3] [GLES] Sample 10-bit planar YUV correctly in the bob
+Subject: [PATCH 2/4] [GLES] Sample 10-bit planar YUV correctly in the bob
  shader
 
 The bob shader read the chroma planes as luminance and alpha textures,
 so the R16 textures of 10-bit planar YUV gave a solid red picture.
 Sample them as the basic shader does.
 
-(cherry picked from commit 34c9e914fb03b47c806b8152ad031a877423da05)
+(cherry picked from commit f0769a2b967a91899dfa2bff4ad3d7c0acd032d1)
 ---
  system/shaders/GLES/2.0/gles_yuv2rgb_bob.frag | 15 +++++++++++++--
  1 file changed, 13 insertions(+), 2 deletions(-)
@@ -158,17 +158,17 @@ index 0c7811a175..ddc96bf68e 100644
 2.55.0
 
 
-From 4a5d48c9c324f67b3f3a71a3adb1729e60c325d3 Mon Sep 17 00:00:00 2001
+From 830bee89e261497f3386ebada694814460b5438d Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Markus=20H=C3=A4rer?= <markus.haerer@gmx.net>
 Date: Thu, 3 Dec 2026 21:24:35 +0100
-Subject: [PATCH 3/3] [GLES] Place the bottom field on its own lines in the bob
+Subject: [PATCH 3/4] [GLES] Place the bottom field on its own lines in the bob
  shader
 
 The bob shader added the field offset after snapping to a line pair, so
 the bottom field was drawn one line too low and still edges bounced by a
 line at field rate. Snap relative to the field's own lines instead.
 
-(cherry picked from commit f3abb531b00a029da326caed55238e0b81c13992)
+(cherry picked from commit f43a1495ad3b94dfe178a847ce15a24891ad43cb)
 ---
  system/shaders/GLES/2.0/gles_yuv2rgb_bob.frag | 8 ++++----
  1 file changed, 4 insertions(+), 4 deletions(-)
@@ -197,6 +197,39 @@ index ddc96bf68e..437366b9cc 100644
  
    float bstep = step(m_stepY, temp1);
  
+-- 
+2.55.0
+
+
+From 7f7c4434b8a6c470c64c2d2a429fce20dfa701fc Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Markus=20H=C3=A4rer?= <markus.haerer@gmx.net>
+Date: Fri, 4 Dec 2026 13:57:45 +0100
+Subject: [PATCH 4/4] [GLES] Don't run the bob shader on NV12 field textures in
+ single pass
+
+NV12 fields are uploaded as separate half-height textures, but single
+pass still drew them with the bob shader, which picks every second line
+of the field and loses its vertical detail. Use the bob shader only for
+fields drawn from the full frame, as the multipass path does.
+
+(cherry picked from commit 46b576b672a9d7dd5720b12e561e7ef9ca0ae78b)
+---
+ xbmc/cores/VideoPlayer/VideoRenderers/LinuxRendererGLES.cpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/LinuxRendererGLES.cpp b/xbmc/cores/VideoPlayer/VideoRenderers/LinuxRendererGLES.cpp
+index c7bca154be..3709b3448c 100644
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/LinuxRendererGLES.cpp
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/LinuxRendererGLES.cpp
+@@ -1250,7 +1250,7 @@ void CLinuxRendererGLES::RenderSinglePass(int index, int field)
+   VerifyGLState();
+ 
+   Shaders::GLES::BaseYUV2RGBGLSLShader* pYUVShader;
+-  if (field != FIELD_FULL && m_pYUVBobShader)
++  if (field != GetTextureField(field) && m_pYUVBobShader)
+   {
+     pYUVShader = m_pYUVBobShader;
+   }
 -- 
 2.55.0
 
