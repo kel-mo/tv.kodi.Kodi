@@ -1,0 +1,407 @@
+From f73c7c9f298199a39491d11ea0bb1196764095bf Mon Sep 17 00:00:00 2001
+From: heit88 <heit88@gmail.com>
+Date: Thu, 3 Dec 2026 20:55:44 -0700
+Subject: [PATCH] [RetroPlayer] Choose the display mode from the game's frame
+ rate
+
+xbmc/xbmc#30328 at 706732c6b1, its six commits squashed so they apply
+on Piers: when a game goes full screen, pick the whitelisted mode of the
+current size whose refresh rate is closest to the game's, within the
+sync to display limit, with a new Games > General "Adjust display
+refresh rate" setting.
+---
+ .../resources/strings.po                      |  8 +++-
+ system/settings/settings.xml                  | 12 ++++++
+ xbmc/cores/RetroPlayer/RetroPlayer.cpp        | 33 ++++++++++++++
+ xbmc/cores/RetroPlayer/RetroPlayer.h          |  2 +
+ .../guiwindows/GameWindowFullScreen.cpp       |  4 +-
+ .../RetroPlayer/rendering/RenderContext.cpp   |  2 +-
+ xbmc/games/GameSettings.cpp                   |  6 +++
+ xbmc/games/GameSettings.h                     |  6 +++
+ xbmc/windowing/GraphicContext.cpp             | 27 +++++++++++-
+ xbmc/windowing/GraphicContext.h               | 14 ++++++
+ xbmc/windowing/Resolution.cpp                 | 43 +++++++++++++++++++
+ xbmc/windowing/Resolution.h                   | 12 ++++++
+ 12 files changed, 164 insertions(+), 5 deletions(-)
+
+diff --git a/addons/resource.language.en_gb/resources/strings.po b/addons/resource.language.en_gb/resources/strings.po
+index 3a51c81653..2ddcc78b8d 100644
+--- a/addons/resource.language.en_gb/resources/strings.po
++++ b/addons/resource.language.en_gb/resources/strings.po
+@@ -19290,7 +19290,13 @@ msgctxt "#35243"
+ msgid "How far a game's own rate may be from the display's and still run in step with it. Its speed and sound change by up to this much."
+ msgstr ""
+ 
+-#empty strings from id 35244 to 35248
++#. Help text for setting "Games -> General -> Adjust display refresh rate" of label #170
++#: system/settings/settings.xml
++msgctxt "#35244"
++msgid "Allow the refresh rate of the display to be changed to the one closest to the game's frame rate. \"On start / stop\" changes it back when the game stops."
++msgstr ""
++
++#empty strings from id 35245 to 35248
+ 
+ #. Button to open the savestate manager from the game OSD
+ #: addons/skin.estuary/xml/GameOSD.xml
+diff --git a/system/settings/settings.xml b/system/settings/settings.xml
+index fe9c117f13..30c3dd7378 100755
+--- a/system/settings/settings.xml
++++ b/system/settings/settings.xml
+@@ -2850,6 +2850,18 @@
+             <formatlabel>14045</formatlabel>
+           </control>
+         </setting>
++        <setting id="gamesgeneral.adjustrefreshrate" type="integer" label="170" help="35244">
++          <level>1</level>
++          <default>2</default> <!-- ADJUST_REFRESHRATE_ON_STARTSTOP -->
++          <constraints>
++            <options>
++              <option label="351">0</option> <!-- ADJUST_REFRESHRATE_OFF -->
++              <option label="36036">2</option> <!-- ADJUST_REFRESHRATE_ON_STARTSTOP -->
++              <option label="36050">3</option> <!-- ADJUST_REFRESHRATE_ON_START -->
++            </options>
++          </constraints>
++          <control type="list" format="string" />
++        </setting>
+         <setting id="gamesgeneral.synctodisplay" type="boolean" label="13510" help="35202">
+           <level>1</level>
+           <default>true</default>
+diff --git a/xbmc/cores/RetroPlayer/RetroPlayer.cpp b/xbmc/cores/RetroPlayer/RetroPlayer.cpp
+index d775116ac3..aeff62df0b 100644
+--- a/xbmc/cores/RetroPlayer/RetroPlayer.cpp
++++ b/xbmc/cores/RetroPlayer/RetroPlayer.cpp
+@@ -51,9 +51,12 @@
+ #include "resources/LocalizeStrings.h"
+ #include "resources/ResourcesComponent.h"
+ #include "settings/AdvancedSettings.h"
++#include "settings/DisplaySettings.h"
+ #include "settings/SettingsComponent.h"
+ #include "utils/StringUtils.h"
+ #include "utils/log.h"
++#include "windowing/GraphicContext.h"
++#include "windowing/Resolution.h"
+ #include "windowing/WinSystem.h"
+ 
+ #include <memory>
+@@ -533,6 +536,10 @@ void CRetroPlayer::FrameMove()
+ 
+   if (m_processInfo)
+     m_processInfo->SetPlayTimes(0, GetTime(), 0, GetTotalTime());
++
++  // Another game opened in the same window, or the game changed its timing
++  if (m_gameClient && m_gameClient->GetFrameRate() != m_displayModeFps)
++    TriggerUpdateResolution();
+ }
+ 
+ void CRetroPlayer::Render(bool clear, uint32_t alpha /* = 255 */, bool gui /* = true */)
+@@ -545,6 +552,32 @@ bool CRetroPlayer::IsRenderingVideo() const
+   return true;
+ }
+ 
++void CRetroPlayer::TriggerUpdateResolution()
++{
++  CGraphicContext& gfx = CServiceBroker::GetWinSystem()->GetGfxContext();
++  if (!gfx.IsFullScreenRoot() || !gfx.IsFullScreenVideo())
++    return;
++
++  const double fps = m_gameClient ? m_gameClient->GetFrameRate() : 0.0;
++  m_displayModeFps = fps;
++  if (fps <= 0.0 ||
++      m_gameServices.GameSettings().AdjustRefreshRate() == ADJUST_REFRESHRATE_OFF)
++    return;
++
++  // The mode closest to the game's own rate, as long as the game can be kept in step
++  // with it. Failing that, don't stay in a mode that a video left behind.
++  RESOLUTION res = CResolutionUtils::FindClosestRefreshRate(
++      static_cast<float>(fps),
++      static_cast<float>(m_gameServices.GameSettings().SyncToDisplayLimit()));
++  if (res == RES_INVALID)
++    res = CDisplaySettings::GetInstance().GetCurrentResolution();
++
++  CLog::Log(LOGINFO, "RetroPlayer[PLAYER]: Display mode for a {:.3f} fps game: {}", fps,
++            gfx.GetResInfo(res).strMode);
++
++  gfx.SetVideoResolution(res, false);
++}
++
+ bool CRetroPlayer::HasGameAgent() const
+ {
+   if (m_gameClient)
+diff --git a/xbmc/cores/RetroPlayer/RetroPlayer.h b/xbmc/cores/RetroPlayer/RetroPlayer.h
+index f5e833b288..c7cbe0f018 100644
+--- a/xbmc/cores/RetroPlayer/RetroPlayer.h
++++ b/xbmc/cores/RetroPlayer/RetroPlayer.h
+@@ -67,6 +67,7 @@ public:
+   void FrameMove() override;
+   void Render(bool clear, uint32_t alpha = 255, bool gui = true) override;
+   bool IsRenderingVideo() const override;
++  void TriggerUpdateResolution() override;
+   bool HasGameAgent() const override;
+   bool SupportsDiscControl() const override;
+   bool IsDiscEjected() const override;
+@@ -161,6 +162,7 @@ private:
+ 
+   // Game parameters
+   GAME::GameClientPtr m_gameClient;
++  double m_displayModeFps{0.0}; // The frame rate the display mode was last chosen for
+ 
+   // Synchronization parameters
+   CCriticalSection m_mutex;
+diff --git a/xbmc/cores/RetroPlayer/guiwindows/GameWindowFullScreen.cpp b/xbmc/cores/RetroPlayer/guiwindows/GameWindowFullScreen.cpp
+index 1f0dc9e848..aa0b8b34bf 100644
+--- a/xbmc/cores/RetroPlayer/guiwindows/GameWindowFullScreen.cpp
++++ b/xbmc/cores/RetroPlayer/guiwindows/GameWindowFullScreen.cpp
+@@ -171,7 +171,9 @@ void CGameWindowFullScreen::OnInitWindow()
+   guiInfo.SetShowInfo(false);
+ 
+   // Switch resolution
+-  CServiceBroker::GetWinSystem()->GetGfxContext().SetFullScreenVideo(true); //! @todo
++  CServiceBroker::GetWinSystem()->GetGfxContext().SetFullScreenVideo(
++      true, static_cast<AdjustRefreshRate>(
++                CServiceBroker::GetGameServices().GameSettings().AdjustRefreshRate())); //! @todo
+ 
+   CServiceBroker::GetWinSystem()->SetLowLatencyPresentation(true);
+ 
+diff --git a/xbmc/cores/RetroPlayer/rendering/RenderContext.cpp b/xbmc/cores/RetroPlayer/rendering/RenderContext.cpp
+index ab0c97a8ef..835718dfa0 100644
+--- a/xbmc/cores/RetroPlayer/rendering/RenderContext.cpp
++++ b/xbmc/cores/RetroPlayer/rendering/RenderContext.cpp
+@@ -242,7 +242,7 @@ void CRenderContext::SetViewWindow(float left, float top, float right, float bot
+ 
+ void CRenderContext::SetFullScreenVideo(bool bOnOff)
+ {
+-  m_graphicsContext.SetFullScreenVideo(bOnOff);
++  m_graphicsContext.SetFullScreenVideoRendering(bOnOff);
+ }
+ 
+ bool CRenderContext::IsFullScreenVideo()
+diff --git a/xbmc/games/GameSettings.cpp b/xbmc/games/GameSettings.cpp
+index be83e0453c..c6c8c44f2c 100644
+--- a/xbmc/games/GameSettings.cpp
++++ b/xbmc/games/GameSettings.cpp
+@@ -43,6 +43,7 @@ const std::string SETTING_GAMES_SHOW_OSD_HELP = "gamesgeneral.showosdhelp";
+ const std::string SETTING_GAMES_ENABLEAUTOSAVE = "gamesgeneral.enableautosave";
+ const std::string SETTING_GAMES_ENABLEREWIND = "gamesgeneral.enablerewind";
+ const std::string SETTING_GAMES_REWINDTIME = "gamesgeneral.rewindtime";
++const std::string SETTING_GAMES_ADJUST_REFRESH_RATE = "gamesgeneral.adjustrefreshrate";
+ const std::string SETTING_GAMES_SYNC_TO_DISPLAY = "gamesgeneral.synctodisplay";
+ const std::string SETTING_GAMES_SYNC_TO_DISPLAY_LIMIT = "gamesgeneral.synctodisplaylimit";
+ const std::string SETTING_GAMES_ACHIEVEMENTS_CREATE_ACCOUNT = "gamesachievements.createaccount";
+@@ -140,6 +141,11 @@ unsigned int CGameSettings::MaxRewindTimeSec()
+   return static_cast<unsigned int>(std::max(rewindTimeSec, 0));
+ }
+ 
++int CGameSettings::AdjustRefreshRate() const
++{
++  return m_settings->GetInt(SETTING_GAMES_ADJUST_REFRESH_RATE);
++}
++
+ bool CGameSettings::SyncPlaybackToDisplay()
+ {
+   return m_settings->GetBool(SETTING_GAMES_SYNC_TO_DISPLAY);
+diff --git a/xbmc/games/GameSettings.h b/xbmc/games/GameSettings.h
+index 781c751856..ca140a8e2a 100644
+--- a/xbmc/games/GameSettings.h
++++ b/xbmc/games/GameSettings.h
+@@ -39,6 +39,12 @@ public:
+   bool AutosaveEnabled();
+   bool RewindEnabled();
+   unsigned int MaxRewindTimeSec();
++
++  /*!
++   * \brief When to change the display mode for a game, as an AdjustRefreshRate value
++   */
++  int AdjustRefreshRate() const;
++
+   bool SyncPlaybackToDisplay();
+   double SyncToDisplayLimit();
+   std::string GetRAUsername() const;
+diff --git a/xbmc/windowing/GraphicContext.cpp b/xbmc/windowing/GraphicContext.cpp
+index 546226a459..9699a74a4a 100644
+--- a/xbmc/windowing/GraphicContext.cpp
++++ b/xbmc/windowing/GraphicContext.cpp
+@@ -329,7 +329,23 @@ void CGraphicContext::SetFullScreenVideo(bool bOnOff)
+ {
+   std::unique_lock lock(*this);
+ 
++  // A game is stopped without knowing that it was a game, so remember how it was entered
++  if (!bOnOff && m_fullScreenVideoAdjustRefreshRate)
++    SetFullScreenVideo(bOnOff, *m_fullScreenVideoAdjustRefreshRate);
++  else
++    SetFullScreenVideo(bOnOff,
++                       static_cast<AdjustRefreshRate>(
++                           CServiceBroker::GetSettingsComponent()->GetSettings()->GetInt(
++                               CSettings::SETTING_VIDEOPLAYER_ADJUSTREFRESHRATE)));
++}
++
++void CGraphicContext::SetFullScreenVideo(bool bOnOff, AdjustRefreshRate adjustRefreshRate)
++{
++  std::unique_lock lock(*this);
++
+   m_bFullScreenVideo = bOnOff;
++  if (bOnOff)
++    m_fullScreenVideoAdjustRefreshRate = adjustRefreshRate;
+ 
+   if (m_bFullScreenRoot)
+   {
+@@ -340,7 +356,7 @@ void CGraphicContext::SetFullScreenVideo(bool bOnOff)
+       bTriggerUpdateRes = true;
+     else
+     {
+-      bool allowDesktopRes = CServiceBroker::GetSettingsComponent()->GetSettings()->GetInt(CSettings::SETTING_VIDEOPLAYER_ADJUSTREFRESHRATE) == ADJUST_REFRESHRATE_ALWAYS;
++      bool allowDesktopRes = adjustRefreshRate == ADJUST_REFRESHRATE_ALWAYS;
+       if (!allowDesktopRes)
+       {
+         if (appPlayer->IsPlayingVideo())
+@@ -348,7 +364,7 @@ void CGraphicContext::SetFullScreenVideo(bool bOnOff)
+       }
+     }
+ 
+-    bool allowResolutionChangeOnStop = CServiceBroker::GetSettingsComponent()->GetSettings()->GetInt(CSettings::SETTING_VIDEOPLAYER_ADJUSTREFRESHRATE) != ADJUST_REFRESHRATE_ON_START;
++    bool allowResolutionChangeOnStop = adjustRefreshRate != ADJUST_REFRESHRATE_ON_START;
+     RESOLUTION targetResolutionOnStop = RES_DESKTOP;
+     if (bTriggerUpdateRes)
+       appPlayer->TriggerUpdateResolution();
+@@ -366,6 +382,13 @@ void CGraphicContext::SetFullScreenVideo(bool bOnOff)
+     SetVideoResolution(RES_WINDOW, false);
+ }
+ 
++void CGraphicContext::SetFullScreenVideoRendering(bool bOnOff)
++{
++  std::unique_lock lock(*this);
++
++  m_bFullScreenVideo = bOnOff;
++}
++
+ bool CGraphicContext::IsFullScreenVideo() const
+ {
+   return m_bFullScreenVideo;
+diff --git a/xbmc/windowing/GraphicContext.h b/xbmc/windowing/GraphicContext.h
+index 5490906e51..213dd4a1e3 100644
+--- a/xbmc/windowing/GraphicContext.h
++++ b/xbmc/windowing/GraphicContext.h
+@@ -15,6 +15,7 @@
+ #include "utils/Geometry.h" // for CRect/CPoint
+ #include "utils/TransformMatrix.h" // for the members m_guiTransform etc.
+ 
++#include <optional>
+ #include <stack>
+ #include <string>
+ #include <vector>
+@@ -73,7 +74,19 @@ public:
+   float GetDisplayLatency() const;
+   bool IsFullScreenRoot() const;
+   void ToggleFullScreen();
++  /*!
++   * \brief Set whether video is shown full screen, changing the display mode as the video
++   * setting says. Leaving full screen follows the setting it was entered with.
++   */
+   void SetFullScreenVideo(bool bOnOff);
++  /*!
++   * \brief As SetFullScreenVideo(bool), changing the display mode as adjustRefreshRate says
++   */
++  void SetFullScreenVideo(bool bOnOff, AdjustRefreshRate adjustRefreshRate);
++  /*!
++   * \brief Set whether video is rendered full screen, without changing the display mode
++   */
++  void SetFullScreenVideoRendering(bool bOnOff);
+   bool IsFullScreenVideo() const;
+   bool IsValidResolution(RESOLUTION res);
+   /*!
+@@ -239,6 +252,7 @@ protected:
+   CRect m_videoRect;
+   bool m_bFullScreenRoot = true;
+   bool m_bFullScreenVideo = false;
++  std::optional<AdjustRefreshRate> m_fullScreenVideoAdjustRefreshRate;
+   bool m_bCalibrating = false;
+   RESOLUTION m_Resolution = RES_INVALID;
+   float m_fFPSOverride = 0.0f;
+diff --git a/xbmc/windowing/Resolution.cpp b/xbmc/windowing/Resolution.cpp
+index 2aa9f23bb6..d840dae626 100644
+--- a/xbmc/windowing/Resolution.cpp
++++ b/xbmc/windowing/Resolution.cpp
+@@ -19,8 +19,10 @@
+ #include "utils/log.h"
+ #include "windowing/WinSystem.h"
+ 
++#include <cmath>
+ #include <cstdlib>
+ #include <limits>
++#include <vector>
+ 
+ namespace
+ {
+@@ -308,6 +310,47 @@ void CResolutionUtils::FindResolutionFromWhitelist(float fps, int width, int hei
+   CLog::Log(LOGDEBUG, "[WHITELIST] No resolution matched");
+ }
+ 
++RESOLUTION CResolutionUtils::FindClosestRefreshRate(float fps, float maxDifference)
++{
++  CGraphicContext& gfx = CServiceBroker::GetWinSystem()->GetGfxContext();
++  const RESOLUTION_INFO curr = gfx.GetResInfo();
++
++  std::vector<RESOLUTION> candidates;
++  const std::vector<CVariant> whitelist =
++      CServiceBroker::GetSettingsComponent()->GetSettings()->GetList(
++          CSettings::SETTING_VIDEOSCREEN_WHITELIST);
++  if (whitelist.empty())
++    gfx.GetAllowedResolutions(candidates);
++  else
++  {
++    for (const auto& mode : whitelist)
++      candidates.push_back(CDisplaySettings::GetInstance().GetResFromString(mode.asString()));
++  }
++
++  RESOLUTION closest = RES_INVALID;
++  float closestDifference = 0.0f;
++
++  for (const RESOLUTION res : candidates)
++  {
++    if (res < RES_DESKTOP)
++      continue;
++
++    const RESOLUTION_INFO info = gfx.GetResInfo(res);
++    if (info.iScreenWidth != curr.iScreenWidth || info.iScreenHeight != curr.iScreenHeight ||
++        (info.dwFlags & D3DPRESENTFLAG_MODEMASK) != (curr.dwFlags & D3DPRESENTFLAG_MODEMASK))
++      continue;
++
++    const float difference = std::abs(info.fRefreshRate - fps) / fps;
++    if (difference <= maxDifference && (closest == RES_INVALID || difference < closestDifference))
++    {
++      closest = res;
++      closestDifference = difference;
++    }
++  }
++
++  return closest;
++}
++
+ bool CResolutionUtils::FindResolutionFromOverride(float fps, int width, bool is3D, RESOLUTION &resolution, float& weight, bool fallback)
+ {
+   RESOLUTION_INFO curr = CServiceBroker::GetWinSystem()->GetGfxContext().GetResInfo(resolution);
+diff --git a/xbmc/windowing/Resolution.h b/xbmc/windowing/Resolution.h
+index 638ca1c064..22da514b90 100644
+--- a/xbmc/windowing/Resolution.h
++++ b/xbmc/windowing/Resolution.h
+@@ -119,6 +119,18 @@ class CResolutionUtils
+ {
+ public:
+   static RESOLUTION ChooseBestResolution(float fps, int width, int height, bool is3D);
++
++  /*!
++   * \brief Find the mode of the current screen size with the refresh rate closest to fps
++   *
++   * Considers the whitelisted modes, or every mode if the whitelist is empty.
++   *
++   * \param fps The refresh rate to look for
++   * \param maxDifference The largest accepted difference, as a fraction of fps
++   * \return The mode, or RES_INVALID if no refresh rate is within maxDifference
++   */
++  static RESOLUTION FindClosestRefreshRate(float fps, float maxDifference);
++
+   static bool HasWhitelist();
+   static void PrintWhitelist();
+ 
+-- 
+2.55.0
+
