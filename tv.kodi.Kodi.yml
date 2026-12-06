@@ -1057,6 +1057,8 @@ modules:
         path: patches/kodi-imagedecoder-size-check.patch
       - type: patch
         path: patches/kodi-addon-unload-stop-first.patch
+      - type: patch
+        path: patches/kodi-info-addon-root.patch
       - type: file
         path: addon-list.txt
         dest: build/download/
