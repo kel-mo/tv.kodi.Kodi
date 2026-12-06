@@ -1,4 +1,4 @@
-From 5847b27306f17c7f1e14ae7edf114c8ab01812bb Mon Sep 17 00:00:00 2001
+From fd21fcf3ad9c1d8073de709a182dc00f352ca5ab Mon Sep 17 00:00:00 2001
 From: Kel Modderman <kelvmod@gmail.com>
 Date: Sat, 14 Nov 2026 14:13:16 +1000
 Subject: [PATCH 1/2] Don't deadlock when playback is stopped while an OK
@@ -10,21 +10,25 @@ manifest. If a stop comes while that dialog is open, the app thread
 handles it inside the dialog's render loop and waits in CloseFile() for
 the VideoPlayer thread, which is waiting for the dialog, so Kodi hangs.
 
-ShowOKDialogText() and ShowOKDialogLines() now stop waiting once the
-stop event of the calling CThread is set, and later calls from that
-thread return at once. The dialog stays open until it is dismissed. The
-message owns the dialog text through a new SendMsgAbortable() overload,
-as the app thread may still read it after the sender has gone, and
-CThread::GetStopEvent() is now public for the helper.
+ShowOKDialogText() and ShowOKDialogLines() now stop waiting once
+another thread is blocked in StopThread() waiting for the calling
+CThread, and later calls from that thread return at once. The dialog
+stays open until it is dismissed. CThread sets a new event for that
+wait, as its stop event is also set when a thread stops itself and then
+shows a dialog, like the controller configuration wizard. The message
+owns the dialog text through a new SendMsgAbortable() overload, as the
+app thread may still read it after the sender has gone.
 
 Assisted-by: Claude
+(cherry picked from commit a8f19a26bdde1837afdcfe766eb685292d016218)
 ---
  xbmc/messaging/ApplicationMessenger.cpp   | 34 ++++++++++++++++++
  xbmc/messaging/ApplicationMessenger.h     | 14 ++++++++
  xbmc/messaging/ThreadMessage.h            |  7 +++-
  xbmc/messaging/helpers/DialogOKHelper.cpp | 43 ++++++++++++++---------
- xbmc/threads/Thread.h                     |  6 ++--
- 5 files changed, 83 insertions(+), 21 deletions(-)
+ xbmc/threads/Thread.cpp                   |  2 ++
+ xbmc/threads/Thread.h                     |  4 +++
+ 6 files changed, 86 insertions(+), 18 deletions(-)
 
 diff --git a/xbmc/messaging/ApplicationMessenger.cpp b/xbmc/messaging/ApplicationMessenger.cpp
 index 6e5d0a2fa9..c5d84af939 100644
@@ -136,7 +140,7 @@ index e5702c2dda..fd52525664 100644
  }
  }
 diff --git a/xbmc/messaging/helpers/DialogOKHelper.cpp b/xbmc/messaging/helpers/DialogOKHelper.cpp
-index 71e8a7921f..93a8b0cbf6 100644
+index 71e8a7921f..936c3523ac 100644
 --- a/xbmc/messaging/helpers/DialogOKHelper.cpp
 +++ b/xbmc/messaging/helpers/DialogOKHelper.cpp
 @@ -10,6 +10,9 @@
@@ -157,10 +161,10 @@ index 71e8a7921f..93a8b0cbf6 100644
 +{
 +int SendDialogOK(std::shared_ptr<DialogOKMessage> options)
 +{
-+  // the thread's owner may be stopping it while waiting for it, e.g. a player being closed
++  // another thread may be waiting for this one to stop, e.g. a player being closed
 +  if (CThread* thread = CThread::GetCurrentThread(); thread)
 +    return CServiceBroker::GetAppMessenger()->SendMsgAbortable(
-+        TMSG_GUI_DIALOG_OK, -1, -1, std::move(options), thread->GetStopEvent());
++        TMSG_GUI_DIALOG_OK, -1, -1, std::move(options), thread->GetStopWaitEvent());
 +  return CServiceBroker::GetAppMessenger()->SendMsg(TMSG_GUI_DIALOG_OK, -1, -1, options.get());
 +}
 +} // namespace
@@ -206,35 +210,53 @@ index 71e8a7921f..93a8b0cbf6 100644
  }
  
  }
+diff --git a/xbmc/threads/Thread.cpp b/xbmc/threads/Thread.cpp
+index b1872e9f09..51c2560060 100644
+--- a/xbmc/threads/Thread.cpp
++++ b/xbmc/threads/Thread.cpp
+@@ -100,6 +100,7 @@ void CThread::Create(bool bAutoDelete)
+   m_bAutoDelete = bAutoDelete;
+   m_bStop = false;
+   m_StopEvent.Reset();
++  m_StopWaitEvent.Reset();
+   m_StartEvent.Reset();
+ 
+   // lock?
+@@ -225,6 +226,7 @@ void CThread::StopThread(bool bWait /*= true*/)
+   const std::shared_future<bool> future = m_future;
+   if (lthread != nullptr && bWait && !IsCurrentThread())
+   {
++    m_StopWaitEvent.Set();
+     lock.unlock();
+     future.wait();
+     lock.lock();
 diff --git a/xbmc/threads/Thread.h b/xbmc/threads/Thread.h
-index 68bd7a5424..588f54aba3 100644
+index 68bd7a5424..ba2ee00434 100644
 --- a/xbmc/threads/Thread.h
 +++ b/xbmc/threads/Thread.h
 @@ -99,6 +99,9 @@ public:
  
    static CThread* GetCurrentThread();
  
-+  //! Set by StopThread(), i.e. once the owner may be blocked waiting for this thread
-+  CEvent& GetStopEvent() { return m_StopEvent; }
++  //! Set once another thread is blocked in StopThread() waiting for this one
++  CEvent& GetStopWaitEvent() { return m_StopWaitEvent; }
 +
    virtual void OnException(){} // signal termination handler
  
  protected:
-@@ -108,9 +111,6 @@ protected:
+@@ -134,6 +137,7 @@ private:
  
-   std::atomic<bool> m_bStop;
- 
--  //! Set by StopThread(), i.e. once the owner may be blocked waiting for this thread
--  CEvent& GetStopEvent() { return m_StopEvent; }
--
-   enum WaitResponse { WAIT_INTERRUPTED = -1, WAIT_SIGNALED = 0, WAIT_TIMEDOUT = 1 };
- 
-   /**
+   bool m_bAutoDelete = false;
+   CEvent m_StopEvent;
++  CEvent m_StopWaitEvent{true};
+   CEvent m_StartEvent;
+   CCriticalSection m_CriticalSection;
+   IRunnable* m_pRunnable;
 -- 
 2.55.0
 
 
-From d9b4c7c1dd378820a9d2bfea2620d5265b0e92b1 Mon Sep 17 00:00:00 2001
+From ae3b7e8f25c10ddfb762a258be8c53580eedfe91 Mon Sep 17 00:00:00 2001
 From: Kel Modderman <kelvmod@gmail.com>
 Date: Sat, 14 Nov 2026 14:13:16 +1000
 Subject: [PATCH 2/2] Close a modal dialog when the thread waiting for it is
@@ -245,12 +267,13 @@ so Kodi hangs the same way when playback is stopped while an add-on's
 Select or other modal dialog is open on the VideoPlayer thread, e.g.
 inputstream.adaptive's quality chooser.
 
-Open() now stops waiting when the stop event of the calling CThread is
-set, like the OK dialog. Nothing reads the answer after that, so the
-dialog closes on its next frame. That also covers dialogs the caller
-deletes once Open() returns, like the file browser.
+Open() now stops waiting once another thread is waiting for the calling
+CThread to stop, like the OK dialog. Nothing reads the answer after
+that, so the dialog closes on its next frame. That also covers dialogs
+the caller deletes once Open() returns, like the file browser.
 
 Assisted-by: Claude
+(cherry picked from commit e507db533b97dd5fdaa4d64853bf59c5ec26d0b3)
 ---
  xbmc/guilib/GUIDialog.cpp               | 20 ++++++++++++++++++--
  xbmc/guilib/GUIDialog.h                 |  4 ++++
@@ -259,7 +282,7 @@ Assisted-by: Claude
  4 files changed, 33 insertions(+), 7 deletions(-)
 
 diff --git a/xbmc/guilib/GUIDialog.cpp b/xbmc/guilib/GUIDialog.cpp
-index ddfb70ebc5..20f95f13b5 100644
+index ddfb70ebc5..96db34641d 100644
 --- a/xbmc/guilib/GUIDialog.cpp
 +++ b/xbmc/guilib/GUIDialog.cpp
 @@ -16,6 +16,7 @@
@@ -293,15 +316,15 @@ index ddfb70ebc5..20f95f13b5 100644
      CSingleExit leaveIt(CServiceBroker::GetWinSystem()->GetGfxContext());
 -    CServiceBroker::GetAppMessenger()->SendMsg(TMSG_GUI_DIALOG_OPEN, -1, bProcessRenderLoop,
 -                                               static_cast<void*>(this), param);
-+    // the thread's owner may be stopping it while waiting for it, e.g. a player being closed
++    // another thread may be waiting for this one to stop, e.g. a player being closed
 +    if (CThread* thread = CThread::GetCurrentThread(); thread)
 +    {
 +      // not owned: deleted windows are freed on the app thread, after this message
 +      std::shared_ptr<void> dialog(this, [](void*) {});
 +      CServiceBroker::GetAppMessenger()->SendMsgAbortable(TMSG_GUI_DIALOG_OPEN, -1,
 +                                                          bProcessRenderLoop, std::move(dialog),
-+                                                          thread->GetStopEvent(), param);
-+      if (thread->GetStopEvent().Signaled())
++                                                          thread->GetStopWaitEvent(), param);
++      if (thread->GetStopWaitEvent().Signaled())
 +        m_abandoned = true;
 +    }
 +    else
