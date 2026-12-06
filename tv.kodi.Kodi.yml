@@ -1055,6 +1055,8 @@ modules:
         path: patches/kodi-filelist-assign-atomic.patch
       - type: patch
         path: patches/kodi-imagedecoder-size-check.patch
+      - type: patch
+        path: patches/kodi-addon-unload-stop-first.patch
       - type: file
         path: addon-list.txt
         dest: build/download/

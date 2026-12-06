@@ -1,0 +1,55 @@
+From a62f0366b9e7e28aadb21190f9963dc37f9a6549 Mon Sep 17 00:00:00 2001
+From: Kel Modderman <kelvmod@gmail.com>
+Date: Fri, 4 Dec 2026 04:41:40 +1000
+Subject: [PATCH] [addons] Stop an add-on's services before unloading it
+
+UnloadAddon() erased the add-on and only then fired the Unload event
+that stops its services, so a stopping service got "Unknown addon id"
+from xbmcaddon.Addon(). Fire the event first.
+
+Assisted-by: Claude
+(cherry picked from commit 5809d6c5a567355eec9bd5792b11d063d99275bc)
+---
+ xbmc/addons/AddonEvents.h    | 2 +-
+ xbmc/addons/AddonManager.cpp | 8 +++++---
+ 2 files changed, 6 insertions(+), 4 deletions(-)
+
+diff --git a/xbmc/addons/AddonEvents.h b/xbmc/addons/AddonEvents.h
+index 8db032c78c..0468049f27 100644
+--- a/xbmc/addons/AddonEvents.h
++++ b/xbmc/addons/AddonEvents.h
+@@ -107,7 +107,7 @@ struct Load : AddonEvent
+ };
+ 
+ /**
+- * Emitted after the add-on has been unloaded.
++ * Emitted before the add-on is unloaded.
+  */
+ struct Unload : AddonEvent
+ {
+diff --git a/xbmc/addons/AddonManager.cpp b/xbmc/addons/AddonManager.cpp
+index 11fdf1c965..fdc9d650b7 100644
+--- a/xbmc/addons/AddonManager.cpp
++++ b/xbmc/addons/AddonManager.cpp
+@@ -757,13 +757,15 @@ bool CAddonMgr::UnloadAddon(const std::string& addonId)
+     return false;
+   }
+ 
+-  m_installedAddons.erase(addonId);
+-  CLog::LogF(LOGDEBUG, "{} unloaded", addonId);
+-
+   lock.unlock();
++  // stop its services while they can still look the add-on up
+   AddonEvents::Unload event(addonId);
+   m_unloadEvents.HandleEvent(event);
+ 
++  lock.lock();
++  m_installedAddons.erase(addonId);
++  CLog::LogF(LOGDEBUG, "{} unloaded", addonId);
++
+   return true;
+ }
+ 
+-- 
+2.55.0
+
