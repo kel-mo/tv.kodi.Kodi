@@ -1,0 +1,52 @@
+From 8d31c4c3e196fb658829e51812d5c42341805ef6 Mon Sep 17 00:00:00 2001
+From: Kel Modderman <kelvmod@gmail.com>
+Date: Tue, 24 Nov 2026 21:46:27 +1000
+Subject: [PATCH] ImageDecoder: refuse an add-on picture too large to scale
+ down
+
+The size an image decoder add-on reports isn't bounded, but the pitch
+and size of the buffer it decodes into before scaling down are an
+unsigned int and a size_t. A large enough size wraps them, e.g. to 0
+bytes for 32768x32768 on a 32-bit build, and the add-on is then given
+a 32 byte buffer with the full width and height.
+
+Assisted-by: Claude
+(cherry picked from commit 3073ba0e0bbf3b62dc9cea137de0c49199518e99)
+---
+ xbmc/addons/ImageDecoder.cpp | 12 ++++++++++--
+ 1 file changed, 10 insertions(+), 2 deletions(-)
+
+diff --git a/xbmc/addons/ImageDecoder.cpp b/xbmc/addons/ImageDecoder.cpp
+index 609839c8b3..7f3515c1ad 100644
+--- a/xbmc/addons/ImageDecoder.cpp
++++ b/xbmc/addons/ImageDecoder.cpp
+@@ -14,6 +14,7 @@
+ #include "utils/StringUtils.h"
+ #include "utils/log.h"
+ 
++#include <limits>
+ #include <memory>
+ 
+ using namespace ADDON;
+@@ -216,9 +217,16 @@ bool CImageDecoder::Decode(unsigned char* const pixels,
+   if (format == XB_FMT_A8R8G8B8 && (width < m_width || height < m_height))
+   {
+     // Add-ons decode at the size they reported, so scale that down to the size asked for
+-    const unsigned int fullPitch = (m_width + 15) / 16 * 16 * 4;
+-    const size_t fullSize = static_cast<size_t>(fullPitch) * m_height;
++    const uint64_t fullPitch64 = (static_cast<uint64_t>(m_width) + 15) / 16 * 16 * 4;
+     constexpr size_t simdPadding{32};
++    if (fullPitch64 > std::numeric_limits<unsigned int>::max() ||
++        fullPitch64 * m_height > std::numeric_limits<size_t>::max() - simdPadding)
++    {
++      CLog::Log(LOGERROR, "{} - {}x{} is too large to decode", __func__, m_width, m_height);
++      return false;
++    }
++    const unsigned int fullPitch = static_cast<unsigned int>(fullPitch64);
++    const size_t fullSize = static_cast<size_t>(fullPitch) * m_height;
+     std::unique_ptr<uint8_t, decltype(&KODI::MEMORY::AlignedFree)> full(
+         static_cast<uint8_t*>(KODI::MEMORY::AlignedMalloc(fullSize + simdPadding, 32)),
+         &KODI::MEMORY::AlignedFree);
+-- 
+2.55.0
+
