@@ -1051,6 +1051,8 @@ modules:
         path: patches/kodi-wayland-viewport-source.patch
       - type: patch
         path: patches/kodi-filelist-free-unlocked.patch
+      - type: patch
+        path: patches/kodi-filelist-assign-atomic.patch
       - type: file
         path: addon-list.txt
         dest: build/download/
