@@ -1047,6 +1047,8 @@ modules:
         path: patches/kodi-gles-bob-full-frame.patch
       - type: patch
         path: patches/kodi-retroplayer-game-display-mode.patch
+      - type: patch
+        path: patches/kodi-wayland-viewport-source.patch
       - type: file
         path: addon-list.txt
         dest: build/download/
