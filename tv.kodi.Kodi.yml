@@ -1022,35 +1022,17 @@ modules:
       - type: patch
         path: patches/kodi-retroplayer-audio-realtime.patch
       - type: patch
-        path: patches/kodi-imagedecoder-decode-scale.patch
-      - type: patch
         path: patches/kodi-addon-dialog-stop.patch
-      - type: patch
-        path: patches/kodi-script-abort-after-onquit.patch
-      - type: patch
-        path: patches/kodi-vaapi-keep-decoder.patch
-      - type: patch
-        path: patches/kodi-plugin-stop-on-quit.patch
       - type: patch
         path: patches/kodi-swig-action-ne.patch
       - type: patch
         path: patches/kodi-retroplayer-open-closed.patch
-      - type: patch
-        path: patches/kodi-skin-reload-stopping.patch
-      - type: patch
-        path: patches/kodi-wayland-dma-pool-gate.patch
-      - type: patch
-        path: patches/kodi-pp-sysmem-buffers.patch
       - type: patch
         path: patches/kodi-gles-bob-null-shader.patch
       - type: patch
         path: patches/kodi-gles-bob-full-frame.patch
       - type: patch
         path: patches/kodi-retroplayer-game-display-mode.patch
-      - type: patch
-        path: patches/kodi-wayland-viewport-source.patch
-      - type: patch
-        path: patches/kodi-filelist-free-unlocked.patch
       - type: patch
         path: patches/kodi-filelist-assign-atomic.patch
       - type: patch
