@@ -1,0 +1,2796 @@
+From 7856d172110c30e0975f1a865339eba8eda378ab Mon Sep 17 00:00:00 2001
+From: Marcin <91057909+mskpluk@users.noreply.github.com>
+Date: Sun, 1 Nov 2026 04:53:14 +0000
+Subject: [PATCH 01/10] [cmake] Add FindNVDEC
+
+Finds the ffnvcodec headers, which load CUDA and NVDEC from the NVIDIA
+driver at runtime, so there is no build or link dependency on the CUDA
+toolkit. Optional for GL builds on X11, Wayland and GBM.
+---
+ cmake/modules/FindNVDEC.cmake      | 38 ++++++++++++++++++++++++++++++
+ cmake/platform/linux/wayland.cmake |  1 +
+ cmake/platform/linux/x11.cmake     |  2 +-
+ 3 files changed, 40 insertions(+), 1 deletion(-)
+ create mode 100644 cmake/modules/FindNVDEC.cmake
+
+diff --git a/cmake/modules/FindNVDEC.cmake b/cmake/modules/FindNVDEC.cmake
+new file mode 100644
+index 0000000000..607fd2edf6
+--- /dev/null
++++ b/cmake/modules/FindNVDEC.cmake
+@@ -0,0 +1,38 @@
++#.rst:
++# FindNVDEC
++# ---------
++# Finds the ffnvcodec headers used to load CUDA/NVDEC from the NVIDIA driver at
++# runtime (no CUDA toolkit or link-time dependency).
++#
++# This will define the following target:
++#
++#   ${APP_NAME_LC}::NVDEC - interface target with HAVE_NVDEC
++
++if(NOT TARGET ${APP_NAME_LC}::NVDEC)
++  # The oldest version FFmpeg 9 accepts, older ones also lack AV1 used by the decoder.
++  set(FFNVCODEC_MIN_VERSION 11.1.5.3)
++
++  find_package(PkgConfig QUIET)
++  if(PKG_CONFIG_FOUND)
++    pkg_check_modules(PC_FFNVCODEC ffnvcodec>=${FFNVCODEC_MIN_VERSION} QUIET)
++  endif()
++
++  find_path(FFNVCODEC_INCLUDE_DIR NAMES ffnvcodec/dynlink_loader.h
++                                  HINTS ${PC_FFNVCODEC_INCLUDEDIR})
++
++  include(FindPackageHandleStandardArgs)
++  find_package_handle_standard_args(NVDEC REQUIRED_VARS FFNVCODEC_INCLUDE_DIR PC_FFNVCODEC_VERSION
++                                          VERSION_VAR PC_FFNVCODEC_VERSION)
++
++  if(NVDEC_FOUND)
++    add_library(${APP_NAME_LC}::NVDEC INTERFACE IMPORTED GLOBAL)
++    set_target_properties(${APP_NAME_LC}::NVDEC PROPERTIES
++                          INTERFACE_INCLUDE_DIRECTORIES "${FFNVCODEC_INCLUDE_DIR}"
++                          INTERFACE_COMPILE_DEFINITIONS HAVE_NVDEC)
++    # The define is also needed by the windowing code that registers the decoder.
++    add_compile_definitions(HAVE_NVDEC)
++    include_directories(SYSTEM ${FFNVCODEC_INCLUDE_DIR})
++  endif()
++
++  mark_as_advanced(FFNVCODEC_INCLUDE_DIR)
++endif()
+diff --git a/cmake/platform/linux/wayland.cmake b/cmake/platform/linux/wayland.cmake
+index 92c1616c39..3e4faaf016 100644
+--- a/cmake/platform/linux/wayland.cmake
++++ b/cmake/platform/linux/wayland.cmake
+@@ -3,6 +3,7 @@ list(APPEND PLATFORM_OPTIONAL_DEPS VAAPI)
+ 
+ if(APP_RENDER_SYSTEM STREQUAL "gl")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGl EGL)
++  list(APPEND PLATFORM_OPTIONAL_DEPS NVDEC)
+ elseif(APP_RENDER_SYSTEM STREQUAL "gles")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGLES EGL)
+ endif()
+diff --git a/cmake/platform/linux/x11.cmake b/cmake/platform/linux/x11.cmake
+index 99884b6b57..5f9706b968 100644
+--- a/cmake/platform/linux/x11.cmake
++++ b/cmake/platform/linux/x11.cmake
+@@ -3,7 +3,7 @@ list(APPEND PLATFORM_OPTIONAL_DEPS VAAPI)
+ 
+ if(APP_RENDER_SYSTEM STREQUAL "gl")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGl)
+-  list(APPEND PLATFORM_OPTIONAL_DEPS GLX VDPAU)
++  list(APPEND PLATFORM_OPTIONAL_DEPS GLX VDPAU NVDEC)
+ elseif(APP_RENDER_SYSTEM STREQUAL "gles")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGLES)
+ endif()
+-- 
+2.55.0
+
+
+From 48a5082b15d20c3343b076b8f95caa4c7e203286 Mon Sep 17 00:00:00 2001
+From: Marcin <91057909+mskpluk@users.noreply.github.com>
+Date: Fri, 13 Nov 2026 09:28:51 +0000
+Subject: [PATCH 02/10] [depends] Add nv-codec-headers
+
+---
+ tools/depends/target/Makefile                 |  5 +++--
+ .../depends/target/nv-codec-headers/Makefile  | 21 +++++++++++++++++++
+ .../nv-codec-headers/NV-CODEC-HEADERS-VERSION |  5 +++++
+ 3 files changed, 29 insertions(+), 2 deletions(-)
+ create mode 100644 tools/depends/target/nv-codec-headers/Makefile
+ create mode 100644 tools/depends/target/nv-codec-headers/NV-CODEC-HEADERS-VERSION
+
+diff --git a/tools/depends/target/Makefile b/tools/depends/target/Makefile
+index 36037f2eb4..1dd16d2cd0 100644
+--- a/tools/depends/target/Makefile
++++ b/tools/depends/target/Makefile
+@@ -94,8 +94,9 @@ ifeq ($(OS),linux)
+   LIBUUID = libuuid
+ 
+   ifeq ($(CPU),x86_64)
+-    DEPENDS += libva
++    DEPENDS += libva nv-codec-headers
+     LIBVA = libva
++    NVCODECHEADERS = nv-codec-headers
+   endif
+ 
+   ifneq (,$(findstring wayland,$(TARGET_PLATFORM)))
+@@ -154,7 +155,7 @@ crossguid: $(LIBUUID)
+ curl: brotli openssl nghttp2 $(ZLIB)
+ dbus: expat
+ exiv2: $(ICONV) $(ZLIB) expat
+-ffmpeg: $(ICONV) $(ZLIB) bzip2 openssl dav1d $(LIBVA)
++ffmpeg: $(ICONV) $(ZLIB) bzip2 openssl dav1d $(LIBVA) $(NVCODECHEADERS)
+ fontconfig: freetype2 expat $(ICONV) $(LIBUUID)
+ freetype2: bzip2 harfbuzz $(ZLIB)
+ gettext: $(ICONV)
+diff --git a/tools/depends/target/nv-codec-headers/Makefile b/tools/depends/target/nv-codec-headers/Makefile
+new file mode 100644
+index 0000000000..961bd59574
+--- /dev/null
++++ b/tools/depends/target/nv-codec-headers/Makefile
+@@ -0,0 +1,21 @@
++include ../../Makefile.include NV-CODEC-HEADERS-VERSION ../../download-files.include
++DEPS = ../../Makefile.include Makefile NV-CODEC-HEADERS-VERSION ../../download-files.include
++
++# Header-only, FFmpeg and Kodi load CUDA and NVDEC from the driver at runtime
++
++all: .installed-$(PLATFORM)
++
++.configured-$(PLATFORM): $(DEPS) | $(TARBALLS_LOCATION)/$(ARCHIVE).$(HASH_TYPE)
++	rm -rf $(PLATFORM)/*; mkdir -p $(PLATFORM)
++	cd $(PLATFORM); $(ARCHIVE_TOOL) $(ARCHIVE_TOOL_FLAGS) $(TARBALLS_LOCATION)/$(ARCHIVE)
++	touch $@
++
++.installed-$(PLATFORM): .configured-$(PLATFORM)
++	$(MAKE) -C $(PLATFORM) PREFIX=$(PREFIX) install
++	touch $@
++
++clean:
++	rm -f .installed-$(PLATFORM) .configured-$(PLATFORM)
++
++distclean:
++	rm -rf $(PLATFORM) .installed-$(PLATFORM) .configured-$(PLATFORM)
+diff --git a/tools/depends/target/nv-codec-headers/NV-CODEC-HEADERS-VERSION b/tools/depends/target/nv-codec-headers/NV-CODEC-HEADERS-VERSION
+new file mode 100644
+index 0000000000..e466ebf324
+--- /dev/null
++++ b/tools/depends/target/nv-codec-headers/NV-CODEC-HEADERS-VERSION
+@@ -0,0 +1,5 @@
++LIBNAME=nv-codec-headers
++VERSION=12.1.14.0
++BASE_URL=https://github.com/FFmpeg/nv-codec-headers/releases/download/n$(VERSION)
++ARCHIVE=$(LIBNAME)-$(VERSION).tar.gz
++SHA512=2b70becf2896a2bb1d1fe06a7e12245c69c34eb67592bb30fa64784063de0b952f9b066ab74c01aec4caca301fe7a3ecc615eeec919f23f6a5fafeff2ada6c18
+-- 
+2.55.0
+
+
+From 2ab6a8fd4f70f0cda64e93b05167c4074216382f Mon Sep 17 00:00:00 2001
+From: Marcin <91057909+mskpluk@users.noreply.github.com>
+Date: Sun, 1 Nov 2026 04:53:14 +0000
+Subject: [PATCH 03/10] [VideoPlayer] Add NVDEC hwaccel
+
+Decodes through the FFmpeg CUDA hwaccel and keeps frames in GPU memory.
+VDPAU needs X11, so NVIDIA GPUs had no hardware decoding on Wayland or
+GBM.
+
+NV12, P010 and P016 surfaces are supported. Streams the GPU cannot decode
+are rejected up front using the CUVID decoder caps, and NVDEC is only used
+when GL runs on the NVIDIA GPU. Interlaced content is deinterlaced on the
+GPU with bwdif_cuda. Adds the videoplayer.usenvdec setting.
+---
+ .../resources/strings.po                      |  11 +-
+ system/settings/linux.xml                     |   7 +
+ .../DVDCodecs/Video/CMakeLists.txt            |   5 +
+ .../VideoPlayer/DVDCodecs/Video/NVDEC.cpp     | 593 ++++++++++++++++++
+ .../cores/VideoPlayer/DVDCodecs/Video/NVDEC.h | 127 ++++
+ xbmc/settings/SettingConditions.cpp           |   3 +
+ xbmc/settings/Settings.h                      |   1 +
+ 7 files changed, 745 insertions(+), 2 deletions(-)
+ create mode 100644 xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.cpp
+ create mode 100644 xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.h
+
+diff --git a/addons/resource.language.en_gb/resources/strings.po b/addons/resource.language.en_gb/resources/strings.po
+index 3a51c81653..1426013b7d 100644
+--- a/addons/resource.language.en_gb/resources/strings.po
++++ b/addons/resource.language.en_gb/resources/strings.po
+@@ -7522,7 +7522,10 @@ msgctxt "#13427"
+ msgid "Allow hardware acceleration - DXVA2"
+ msgstr ""
+ 
+-#empty string with id 13428
++#: system/settings/linux.xml
++msgctxt "#13428"
++msgid "Allow hardware acceleration - NVDEC"
++msgstr ""
+ 
+ #: system/settings/settings.xml
+ msgctxt "#13429"
+@@ -20766,7 +20769,11 @@ msgctxt "#36158"
+ msgid "Enable DXVA2 hardware decoding of video files."
+ msgstr ""
+ 
+-#empty string with id 36159
++#. Description of setting with label #13428 "Allow hardware acceleration - NVDEC"
++#: system/settings/linux.xml
++msgctxt "#36159"
++msgid "Enable NVDEC hardware decoding of video files on NVIDIA graphics. Frames stay in GPU memory (CUDA-GL interop)."
++msgstr ""
+ 
+ #. Description of setting with label #13429 "Allow hardware acceleration (VDADecoder)"
+ #: system/settings/settings.xml
+diff --git a/system/settings/linux.xml b/system/settings/linux.xml
+index 8fed403e44..01129a497f 100644
+--- a/system/settings/linux.xml
++++ b/system/settings/linux.xml
+@@ -3,6 +3,13 @@
+   <section id="player">
+     <category id="videoplayer">
+       <group id="3">
++        <setting id="videoplayer.usenvdec" type="boolean" label="13428" help="36159">
++          <requirement>HAVE_NVDEC</requirement>
++          <visible>false</visible>
++          <level>2</level>
++          <default>true</default>
++          <control type="toggle" />
++        </setting>
+         <setting id="videoplayer.usevdpau" type="boolean" label="13425" help="36155">
+           <requirement>HAVE_LIBVDPAU</requirement>
+           <visible>false</visible>
+diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/CMakeLists.txt b/xbmc/cores/VideoPlayer/DVDCodecs/Video/CMakeLists.txt
+index 07a0b78baf..f7cf40e472 100644
+--- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/CMakeLists.txt
++++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/CMakeLists.txt
+@@ -27,6 +27,11 @@ if(TARGET ${APP_NAME_LC}::VAAPI)
+   list(APPEND HEADERS VAAPI.h)
+ endif()
+ 
++if(TARGET ${APP_NAME_LC}::NVDEC)
++  list(APPEND SOURCES NVDEC.cpp)
++  list(APPEND HEADERS NVDEC.h)
++endif()
++
+ if(APPLE)
+   list(APPEND SOURCES VTB.cpp)
+   list(APPEND HEADERS VTB.h)
+diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.cpp b/xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.cpp
+new file mode 100644
+index 0000000000..c3047efec0
+--- /dev/null
++++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.cpp
+@@ -0,0 +1,593 @@
++/*
++ *  Copyright (C) 2026 Team Kodi
++ *  This file is part of Kodi - https://kodi.tv
++ *
++ *  SPDX-License-Identifier: GPL-2.0-or-later
++ *  See LICENSES/README.md for more information.
++ */
++
++#include "NVDEC.h"
++
++#include "DVDCodecs/DVDFactoryCodec.h"
++#include "ServiceBroker.h"
++#include "cores/VideoPlayer/DVDStreamInfo.h"
++#include "cores/VideoPlayer/Interface/TimingConstants.h"
++#include "cores/VideoPlayer/Process/ProcessInfo.h"
++#include "rendering/RenderSystem.h"
++#include "settings/Settings.h"
++#include "settings/SettingsComponent.h"
++#include "settings/lib/Setting.h"
++#include "utils/log.h"
++
++#include <atomic>
++#include <list>
++#include <mutex>
++#include <optional>
++
++extern "C"
++{
++#include <libavcodec/avcodec.h>
++#include <libavfilter/buffersink.h>
++#include <libavfilter/buffersrc.h>
++#include <libavutil/hwcontext_cuda.h>
++#include <libavutil/pixdesc.h>
++}
++
++using namespace NVDEC;
++
++namespace
++{
++std::atomic<bool> interopFailed{false};
++//! bwdif_cuda failed, interlaced streams are left to the other decoders
++std::atomic<bool> deinterlacerFailed{false};
++
++bool IsSupportedSwFormat(AVPixelFormat fmt)
++{
++  // Two-plane layouts the GL renderer handles with its NV12 shader.
++  return fmt == AV_PIX_FMT_NV12 || fmt == AV_PIX_FMT_P010 || fmt == AV_PIX_FMT_P016;
++}
++
++CuvidFunctions* GetCuvidFunctions()
++{
++  static CuvidFunctions* functions = []() -> CuvidFunctions*
++  {
++    CuvidFunctions* f = nullptr;
++    if (cuvid_load_functions(&f, nullptr) < 0 || !f || !f->cuvidGetDecoderCaps)
++    {
++      if (f)
++        cuvid_free_functions(&f);
++      return nullptr;
++    }
++    return f;
++  }();
++  return functions;
++}
++
++std::optional<cudaVideoCodec> ToCudaCodec(AVCodecID id)
++{
++  switch (id)
++  {
++    case AV_CODEC_ID_MPEG1VIDEO:
++      return cudaVideoCodec_MPEG1;
++    case AV_CODEC_ID_MPEG2VIDEO:
++      return cudaVideoCodec_MPEG2;
++    case AV_CODEC_ID_MPEG4:
++      return cudaVideoCodec_MPEG4;
++    case AV_CODEC_ID_VC1:
++    case AV_CODEC_ID_WMV3:
++      return cudaVideoCodec_VC1;
++    case AV_CODEC_ID_H264:
++      return cudaVideoCodec_H264;
++    case AV_CODEC_ID_HEVC:
++      return cudaVideoCodec_HEVC;
++    case AV_CODEC_ID_VP8:
++      return cudaVideoCodec_VP8;
++    case AV_CODEC_ID_VP9:
++      return cudaVideoCodec_VP9;
++    case AV_CODEC_ID_AV1:
++      return cudaVideoCodec_AV1;
++    case AV_CODEC_ID_MJPEG:
++      return cudaVideoCodec_JPEG;
++    default:
++      return std::nullopt;
++  }
++}
++
++//! Asks the driver whether the GPU decodes this codec at this chroma format,
++//! bit depth and size.
++bool IsSupportedByHardware(const AVCodecContext* avctx, AVBufferRef* deviceRef)
++{
++  const auto codec = ToCudaCodec(avctx->codec_id);
++  const AVPixFmtDescriptor* desc = av_pix_fmt_desc_get(avctx->sw_pix_fmt);
++  CuvidFunctions* cuvid = GetCuvidFunctions();
++  if (!codec || !desc || !cuvid)
++    return false;
++
++  CUVIDDECODECAPS caps{};
++  caps.eCodecType = *codec;
++  if (desc->nb_components < 3)
++    caps.eChromaFormat = cudaVideoChromaFormat_Monochrome;
++  else if (desc->log2_chroma_w == 1 && desc->log2_chroma_h == 1)
++    caps.eChromaFormat = cudaVideoChromaFormat_420;
++  else if (desc->log2_chroma_w == 1)
++    caps.eChromaFormat = cudaVideoChromaFormat_422;
++  else
++    caps.eChromaFormat = cudaVideoChromaFormat_444;
++  caps.nBitDepthMinus8 = static_cast<unsigned int>(desc->comp[0].depth - 8);
++
++  const auto* device = reinterpret_cast<const AVHWDeviceContext*>(deviceRef->data);
++  const auto* hwctx = static_cast<const AVCUDADeviceContext*>(device->hwctx);
++  CudaFunctions* cu = GetCudaFunctions();
++  if (cu->cuCtxPushCurrent(hwctx->cuda_ctx) != CUDA_SUCCESS)
++    return false;
++  const CUresult result = cuvid->cuvidGetDecoderCaps(&caps);
++  CUcontext dummy;
++  cu->cuCtxPopCurrent(&dummy);
++
++  if (result != CUDA_SUCCESS || !caps.bIsSupported)
++    return false;
++
++  const auto width = static_cast<unsigned int>(avctx->coded_width);
++  const auto height = static_cast<unsigned int>(avctx->coded_height);
++  if (width && height &&
++      (width > caps.nMaxWidth || height > caps.nMaxHeight ||
++       width < static_cast<unsigned int>(caps.nMinWidth) ||
++       height < static_cast<unsigned int>(caps.nMinHeight)))
++    return false;
++
++  return true;
++}
++} // namespace
++
++CudaFunctions* NVDEC::GetCudaFunctions()
++{
++  static CudaFunctions* functions = []() -> CudaFunctions*
++  {
++    CudaFunctions* f = nullptr;
++    if (cuda_load_functions(&f, nullptr) < 0 || !f)
++    {
++      CLog::Log(LOGINFO, "NVDEC: CUDA driver library not available");
++      return nullptr;
++    }
++    if (f->cuInit(0) != CUDA_SUCCESS)
++    {
++      CLog::Log(LOGINFO, "NVDEC: cuInit failed, no usable NVIDIA GPU");
++      cuda_free_functions(&f);
++      return nullptr;
++    }
++    return f;
++  }();
++  return functions;
++}
++
++void NVDEC::SetInteropFailed()
++{
++  if (!interopFailed.exchange(true))
++    CLog::Log(LOGERROR, "NVDEC: GL interop failed, falling back to software decoding");
++}
++
++//------------------------------------------------------------------------------
++// Video buffers
++//------------------------------------------------------------------------------
++
++CVideoBufferNVDEC::CVideoBufferNVDEC(int id) : CVideoBuffer(id)
++{
++  // Lets the render manager tell these buffers from other hwaccel buffers.
++  m_pixFormat = AV_PIX_FMT_CUDA;
++  m_frame = av_frame_alloc();
++}
++
++CVideoBufferNVDEC::~CVideoBufferNVDEC()
++{
++  av_frame_free(&m_frame);
++}
++
++bool CVideoBufferNVDEC::SetRef(AVFrame* frame)
++{
++  if (!m_frame)
++    m_frame = av_frame_alloc();
++  if (!m_frame)
++    return false;
++
++  av_frame_unref(m_frame);
++  if (av_frame_ref(m_frame, frame) < 0 || !m_frame->hw_frames_ctx)
++  {
++    av_frame_unref(m_frame);
++    return false;
++  }
++  const auto* frames = reinterpret_cast<AVHWFramesContext*>(m_frame->hw_frames_ctx->data);
++  m_swFormat = frames->sw_format;
++  return true;
++}
++
++void CVideoBufferNVDEC::Unref()
++{
++  if (m_frame)
++    av_frame_unref(m_frame);
++}
++
++CUcontext CVideoBufferNVDEC::GetCudaContext() const
++{
++  if (!m_frame || !m_frame->hw_frames_ctx)
++    return nullptr;
++  const auto* frames = reinterpret_cast<AVHWFramesContext*>(m_frame->hw_frames_ctx->data);
++  return static_cast<AVCUDADeviceContext*>(frames->device_ctx->hwctx)->cuda_ctx;
++}
++
++AVBufferRef* CVideoBufferNVDEC::GetDeviceRef() const
++{
++  if (!m_frame || !m_frame->hw_frames_ctx)
++    return nullptr;
++  return reinterpret_cast<AVHWFramesContext*>(m_frame->hw_frames_ctx->data)->device_ref;
++}
++
++CVideoBufferPoolNVDEC::~CVideoBufferPoolNVDEC()
++{
++  for (auto* buf : m_all)
++    delete buf;
++}
++
++CVideoBuffer* CVideoBufferPoolNVDEC::Get()
++{
++  std::unique_lock lock(m_critSection);
++
++  CVideoBufferNVDEC* buf = nullptr;
++  if (!m_free.empty())
++  {
++    const int idx = m_free.front();
++    m_free.pop_front();
++    m_used.push_back(idx);
++    buf = m_all[idx];
++  }
++  else
++  {
++    const int id = static_cast<int>(m_all.size());
++    buf = new CVideoBufferNVDEC(id);
++    m_all.push_back(buf);
++    m_used.push_back(id);
++  }
++
++  buf->Acquire(GetPtr());
++  return buf;
++}
++
++void CVideoBufferPoolNVDEC::Return(int id)
++{
++  std::unique_lock lock(m_critSection);
++
++  m_all[id]->Unref();
++  for (auto it = m_used.begin(); it != m_used.end(); ++it)
++  {
++    if (*it == id)
++    {
++      m_used.erase(it);
++      break;
++    }
++  }
++  m_free.push_back(id);
++}
++
++//------------------------------------------------------------------------------
++// Decoder
++//------------------------------------------------------------------------------
++
++IHardwareDecoder* CDecoder::Create(CDVDStreamInfo& hint,
++                                   CProcessInfo& processInfo,
++                                   AVPixelFormat fmt)
++{
++  if (fmt != AV_PIX_FMT_CUDA || interopFailed || !GetCudaFunctions())
++    return nullptr;
++
++  // The renderer copies frames with CUDA-GL interop, which needs GL on the NVIDIA GPU.
++  // On hybrid systems GL may run on another GPU; leave decoding to its hwaccel then.
++  const CRenderSystemBase* renderSystem = CServiceBroker::GetRenderSystem();
++  if (!renderSystem || renderSystem->GetRenderVendor().find("NVIDIA") == std::string::npos)
++    return nullptr;
++
++  if (!CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(
++          CSettings::SETTING_VIDEOPLAYER_USENVDEC))
++    return nullptr;
++
++  // Without bwdif_cuda (FFmpeg built without cuda-llvm) interlaced frames would be shown
++  // as they are. Leave interlaced streams to the other decoders, which deinterlace.
++  // Decode() marks a stream interlaced when the demuxer didn't.
++  if (hint.interlaced && (deinterlacerFailed || !avfilter_get_by_name("bwdif_cuda")) &&
++      processInfo.GetVideoSettings().m_InterlaceMethod != EINTERLACEMETHOD::VS_INTERLACEMETHOD_NONE)
++  {
++    CLog::Log(LOGINFO, "NVDEC: no deinterlacer, leaving the interlaced stream to other decoders");
++    return nullptr;
++  }
++
++  return new CDecoder(hint, processInfo);
++}
++
++void CDecoder::Register()
++{
++  if (!GetCudaFunctions())
++    return;
++
++  CDVDFactoryCodec::RegisterHWAccel("nvdec", CDecoder::Create);
++
++  auto settingsComponent = CServiceBroker::GetSettingsComponent();
++  if (!settingsComponent || !settingsComponent->GetSettings())
++    return;
++
++  auto setting =
++      settingsComponent->GetSettings()->GetSetting(CSettings::SETTING_VIDEOPLAYER_USENVDEC);
++  if (!setting)
++    CLog::Log(LOGERROR, "Failed to load setting for: {}", CSettings::SETTING_VIDEOPLAYER_USENVDEC);
++  else
++    setting->SetVisible(true);
++}
++
++CDecoder::CDecoder(CDVDStreamInfo& hint, CProcessInfo& processInfo)
++  : m_hint(hint),
++    m_processInfo(processInfo),
++    m_videoBufferPool(std::make_shared<CVideoBufferPoolNVDEC>())
++{
++}
++
++CDecoder::~CDecoder()
++{
++  if (m_renderBuffer)
++    m_renderBuffer->Release();
++  CloseDeinterlacer();
++  av_frame_free(&m_filterFrame);
++  av_buffer_unref(&m_deviceRef);
++}
++
++bool CDecoder::Open(AVCodecContext* avctx, AVCodecContext* mainctx, const enum AVPixelFormat fmt)
++{
++  if (av_hwdevice_ctx_create(&m_deviceRef, AV_HWDEVICE_TYPE_CUDA, nullptr, nullptr, 0) < 0)
++  {
++    CLog::Log(LOGERROR, "NVDEC: failed to create CUDA device context");
++    return false;
++  }
++
++  if (!IsSupportedByHardware(avctx, m_deviceRef))
++  {
++    CLog::Log(LOGINFO, "NVDEC: {} {} not supported by this GPU", avcodec_get_name(avctx->codec_id),
++              av_get_pix_fmt_name(avctx->sw_pix_fmt));
++    return false;
++  }
++
++  // Same margin FFmpeg adds when it sets up the frames context itself. Output frames
++  // are copies, the renderer and the deinterlacer don't hold decoder surfaces.
++  avctx->extra_hw_frames = 3;
++
++  AVBufferRef* framesRef = nullptr;
++  if (avcodec_get_hw_frames_parameters(avctx, m_deviceRef, AV_PIX_FMT_CUDA, &framesRef) < 0)
++  {
++    CLog::Log(LOGINFO, "NVDEC: stream not supported by the hardware decoder");
++    return false;
++  }
++
++  auto* frames = reinterpret_cast<AVHWFramesContext*>(framesRef->data);
++  if (!IsSupportedSwFormat(frames->sw_format))
++  {
++    CLog::Log(LOGINFO, "NVDEC: unsupported surface format {}",
++              av_get_pix_fmt_name(frames->sw_format));
++    av_buffer_unref(&framesRef);
++    return false;
++  }
++
++  if (av_hwframe_ctx_init(framesRef) < 0)
++  {
++    CLog::Log(LOGERROR, "NVDEC: failed to initialize CUDA frames context");
++    av_buffer_unref(&framesRef);
++    return false;
++  }
++
++  av_buffer_unref(&avctx->hw_frames_ctx);
++  avctx->hw_frames_ctx = framesRef;
++
++  // Interlaced frames are deinterlaced on the GPU with bwdif_cuda.
++  m_processInfo.SetVideoDeintMethod("none");
++  std::list<EINTERLACEMETHOD> deintMethods{EINTERLACEMETHOD::VS_INTERLACEMETHOD_NONE,
++                                           EINTERLACEMETHOD::VS_INTERLACEMETHOD_AUTO};
++  m_processInfo.UpdateDeinterlacingMethods(deintMethods);
++
++  CLog::Log(LOGINFO, "NVDEC: using hardware decoding ({}x{}, {})", frames->width, frames->height,
++            av_get_pix_fmt_name(frames->sw_format));
++  return true;
++}
++
++CDVDVideoCodec::VCReturn CDecoder::Decode(AVCodecContext* avctx, AVFrame* frame)
++{
++  // Makes VideoPlayer reopen the codec, Create() then declines.
++  if (interopFailed)
++    return CDVDVideoCodec::VC_FATAL;
++
++  if (!frame)
++  {
++    // The deinterlacer outputs two frames per interlaced input frame.
++    if (!m_filterGraph)
++      return CDVDVideoCodec::VC_BUFFER;
++
++    // At the end of the stream flush the frame the deinterlacer holds back.
++    if ((m_codecControl & DVD_CODEC_CTRL_DRAIN) && !m_filterEof)
++    {
++      if (av_buffersrc_add_frame(m_bufferSrc, nullptr) < 0)
++        CLog::Log(LOGERROR, "NVDEC: failed to flush the deinterlacer");
++      m_filterEof = true;
++    }
++    return PullDeinterlacedFrame() ? CDVDVideoCodec::VC_PICTURE : CDVDVideoCodec::VC_BUFFER;
++  }
++
++  if (frame->format != AV_PIX_FMT_CUDA || !frame->hw_frames_ctx)
++    return CDVDVideoCodec::VC_FATAL;
++
++  if (m_processInfo.GetVideoSettings().m_InterlaceMethod ==
++      EINTERLACEMETHOD::VS_INTERLACEMETHOD_NONE)
++    CloseDeinterlacer();
++  else if (!m_filterGraph && (frame->flags & AV_FRAME_FLAG_INTERLACED) && !InitDeinterlacer(frame))
++  {
++    // The stream info outlives the reopen this triggers, so Create() then declines
++    // and the stream goes to a decoder that deinterlaces.
++    m_hint.interlaced = true;
++    return CDVDVideoCodec::VC_FATAL;
++  }
++
++  // Once running, the deinterlacer gets every frame so the output stays in order.
++  // It passes progressive frames through unchanged.
++  if (m_filterGraph)
++  {
++    AVFrame* input = av_frame_clone(frame);
++    if (!input)
++      return CDVDVideoCodec::VC_ERROR;
++    input->pts = frame->best_effort_timestamp;
++    const int ret = av_buffersrc_add_frame(m_bufferSrc, input);
++    av_frame_free(&input);
++    if (ret < 0)
++    {
++      CLog::Log(LOGERROR, "NVDEC: failed to feed the deinterlacer");
++      return CDVDVideoCodec::VC_ERROR;
++    }
++    return PullDeinterlacedFrame() ? CDVDVideoCodec::VC_PICTURE : CDVDVideoCodec::VC_BUFFER;
++  }
++
++  m_filtered = false;
++  return SetRenderBuffer(frame) ? CDVDVideoCodec::VC_PICTURE : CDVDVideoCodec::VC_ERROR;
++}
++
++bool CDecoder::GetPicture(AVCodecContext* avctx, VideoPicture* picture)
++{
++  static_cast<ICallbackHWAccel*>(avctx->opaque)->GetPictureCommon(picture);
++
++  if (m_filtered)
++  {
++    // The deinterlacer delays its output, take the timestamp from the filtered frame.
++    // Each field has its own timestamp, so no repeat-picture shift (as with VDPAU).
++    picture->pts = m_deintPts;
++    picture->dts = DVD_NOPTS_VALUE;
++    picture->iRepeatPicture = 0.0;
++  }
++
++  // The renderer draws whole frames only. Without the deinterlacer it would
++  // otherwise be asked for single fields.
++  picture->iFlags &= ~DVP_FLAG_INTERLACED;
++
++  if (picture->videoBuffer)
++    picture->videoBuffer->Release();
++
++  picture->videoBuffer = m_renderBuffer;
++  picture->videoBuffer->Acquire();
++  return true;
++}
++
++void CDecoder::Reset()
++{
++  CloseDeinterlacer();
++}
++
++bool CDecoder::SetRenderBuffer(AVFrame* frame)
++{
++  if (m_renderBuffer)
++    m_renderBuffer->Release();
++
++  m_renderBuffer = static_cast<CVideoBufferNVDEC*>(m_videoBufferPool->Get());
++  if (m_renderBuffer->SetRef(frame))
++    return true;
++
++  CLog::Log(LOGERROR, "NVDEC: failed to reference a decoded frame");
++  m_renderBuffer->Release();
++  m_renderBuffer = nullptr;
++  return false;
++}
++
++bool CDecoder::InitDeinterlacer(const AVFrame* frame)
++{
++  if (deinterlacerFailed)
++    return false;
++
++  m_filterGraph = avfilter_graph_alloc();
++  if (!m_filterFrame)
++    m_filterFrame = av_frame_alloc();
++
++  const AVFilter* bwdif = avfilter_get_by_name("bwdif_cuda");
++  AVBufferSrcParameters* params = av_buffersrc_parameters_alloc();
++  bool ok = m_filterGraph && m_filterFrame && bwdif && params;
++
++  if (ok)
++  {
++    m_bufferSrc = avfilter_graph_alloc_filter(m_filterGraph, avfilter_get_by_name("buffer"), "in");
++    params->format = AV_PIX_FMT_CUDA;
++    params->width = frame->width;
++    params->height = frame->height;
++    params->time_base = AV_TIME_BASE_Q;
++    params->sample_aspect_ratio = frame->sample_aspect_ratio;
++    params->hw_frames_ctx = frame->hw_frames_ctx;
++    ok = m_bufferSrc && av_buffersrc_parameters_set(m_bufferSrc, params) >= 0 &&
++         avfilter_init_str(m_bufferSrc, nullptr) >= 0;
++  }
++  av_free(params);
++
++  AVFilterContext* deint = nullptr;
++  ok = ok &&
++       avfilter_graph_create_filter(&deint, bwdif, "deint", "mode=send_field:deint=interlaced",
++                                    nullptr, m_filterGraph) >= 0 &&
++       avfilter_graph_create_filter(&m_bufferSink, avfilter_get_by_name("buffersink"), "out",
++                                    nullptr, nullptr, m_filterGraph) >= 0 &&
++       avfilter_link(m_bufferSrc, 0, deint, 0) >= 0 &&
++       avfilter_link(deint, 0, m_bufferSink, 0) >= 0 &&
++       avfilter_graph_config(m_filterGraph, nullptr) >= 0;
++
++  if (!ok)
++  {
++    CloseDeinterlacer();
++    if (bwdif)
++    {
++      CLog::Log(LOGERROR, "NVDEC: failed to set up bwdif_cuda");
++      deinterlacerFailed = true;
++    }
++    return false;
++  }
++
++  m_processInfo.SetVideoDeintMethod("bwdif_cuda");
++  CLog::Log(LOGINFO, "NVDEC: deinterlacing with bwdif_cuda");
++  return true;
++}
++
++void CDecoder::CloseDeinterlacer()
++{
++  avfilter_graph_free(&m_filterGraph);
++  m_bufferSrc = nullptr;
++  m_bufferSink = nullptr;
++  m_filterEof = false;
++  m_filtered = false;
++}
++
++bool CDecoder::PullDeinterlacedFrame()
++{
++  av_frame_unref(m_filterFrame);
++  const int ret = av_buffersink_get_frame(m_bufferSink, m_filterFrame);
++  if (ret < 0)
++  {
++    // EAGAIN: needs more input, EOF: drained. Anything else is a filter failure.
++    if (ret != AVERROR(EAGAIN) && ret != AVERROR_EOF)
++    {
++      // The next interlaced frame finds the deinterlacer failed and hands the stream over.
++      CLog::Log(LOGERROR, "NVDEC: deinterlacer failed");
++      CloseDeinterlacer();
++      deinterlacerFailed = true;
++    }
++    return false;
++  }
++
++  const AVRational timeBase = av_buffersink_get_time_base(m_bufferSink);
++  m_deintPts = m_filterFrame->pts == AV_NOPTS_VALUE
++                   ? DVD_NOPTS_VALUE
++                   : m_filterFrame->pts * av_q2d(timeBase) * DVD_TIME_BASE;
++  m_filtered = true;
++  return SetRenderBuffer(m_filterFrame);
++}
++
++CDVDVideoCodec::VCReturn CDecoder::Check(AVCodecContext* avctx)
++{
++  return CDVDVideoCodec::VC_NONE;
++}
++
++unsigned CDecoder::GetAllowedReferences()
++{
++  return 5;
++}
+diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.h b/xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.h
+new file mode 100644
+index 0000000000..8f9792e36c
+--- /dev/null
++++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.h
+@@ -0,0 +1,127 @@
++/*
++ *  Copyright (C) 2026 Team Kodi
++ *  This file is part of Kodi - https://kodi.tv
++ *
++ *  SPDX-License-Identifier: GPL-2.0-or-later
++ *  See LICENSES/README.md for more information.
++ */
++
++#pragma once
++
++#include "cores/VideoPlayer/Buffers/VideoBuffer.h"
++#include "cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodec.h"
++#include "threads/CriticalSection.h"
++
++#include <deque>
++#include <memory>
++#include <vector>
++
++// Must come before libavutil/hwcontext_cuda.h, which otherwise includes the CUDA toolkit's cuda.h.
++#include <ffnvcodec/dynlink_loader.h>
++
++extern "C"
++{
++#include <libavfilter/avfilter.h>
++#include <libavutil/frame.h>
++#include <libavutil/hwcontext.h>
++}
++
++class CProcessInfo;
++
++namespace NVDEC
++{
++
++/*!
++ * \brief CUDA driver functions, loaded at runtime from the NVIDIA driver
++ * (libcuda.so) the same way FFmpeg does. Returns nullptr if no driver is present.
++ */
++CudaFunctions* GetCudaFunctions();
++
++/*!
++ * \brief Called by the renderer when CUDA-GL interop fails. The decoder then
++ * gives way to software decoding for the rest of the session.
++ */
++void SetInteropFailed();
++
++/*!
++ * \brief A decoded frame that stays in GPU memory (AV_PIX_FMT_CUDA).
++ * The renderer copies its planes into GL textures via CUDA-GL interop.
++ */
++class CVideoBufferNVDEC : public CVideoBuffer
++{
++public:
++  explicit CVideoBufferNVDEC(int id);
++  ~CVideoBufferNVDEC() override;
++
++  //! False if the frame couldn't be referenced or isn't a CUDA frame
++  bool SetRef(AVFrame* frame);
++  void Unref();
++
++  const AVFrame* GetFrame() const { return m_frame; }
++  CUcontext GetCudaContext() const;
++  //! The CUDA device, referenced by users that outlive the decoder
++  AVBufferRef* GetDeviceRef() const;
++  //! NV12 or P010/P016, the layout of the planes in GPU memory
++  AVPixelFormat GetSwFormat() const { return m_swFormat; }
++
++private:
++  AVFrame* m_frame = nullptr;
++  AVPixelFormat m_swFormat = AV_PIX_FMT_NONE;
++};
++
++class CVideoBufferPoolNVDEC : public IVideoBufferPool
++{
++public:
++  ~CVideoBufferPoolNVDEC() override;
++  void Return(int id) override;
++  CVideoBuffer* Get() override;
++
++private:
++  CCriticalSection m_critSection;
++  std::vector<CVideoBufferNVDEC*> m_all;
++  std::deque<int> m_used;
++  std::deque<int> m_free;
++};
++
++class CDecoder : public IHardwareDecoder
++{
++public:
++  CDecoder(CDVDStreamInfo& hint, CProcessInfo& processInfo);
++  ~CDecoder() override;
++
++  static IHardwareDecoder* Create(CDVDStreamInfo& hint,
++                                  CProcessInfo& processInfo,
++                                  AVPixelFormat fmt);
++  static void Register();
++
++  bool Open(AVCodecContext* avctx, AVCodecContext* mainctx, const enum AVPixelFormat) override;
++  CDVDVideoCodec::VCReturn Decode(AVCodecContext* avctx, AVFrame* frame) override;
++  bool GetPicture(AVCodecContext* avctx, VideoPicture* picture) override;
++  CDVDVideoCodec::VCReturn Check(AVCodecContext* avctx) override;
++  const std::string Name() override { return "nvdec"; }
++  unsigned GetAllowedReferences() override;
++  void Reset() override;
++  void SetCodecControl(int flags) override { m_codecControl = flags; }
++
++private:
++  bool InitDeinterlacer(const AVFrame* frame);
++  void CloseDeinterlacer();
++  bool PullDeinterlacedFrame();
++  bool SetRenderBuffer(AVFrame* frame);
++
++  CDVDStreamInfo& m_hint; //!< the codec's stream info, kept over a reopen
++  CProcessInfo& m_processInfo;
++  AVBufferRef* m_deviceRef = nullptr;
++  AVFilterGraph* m_filterGraph = nullptr;
++  AVFilterContext* m_bufferSrc = nullptr;
++  AVFilterContext* m_bufferSink = nullptr;
++  AVFrame* m_filterFrame = nullptr;
++  int m_codecControl = 0;
++  bool m_filterEof = false;
++  bool m_filtered = false; //!< current picture came out of the deinterlacer
++  double m_deintPts = 0.0;
++  CVideoBufferNVDEC* m_renderBuffer = nullptr;
++  std::shared_ptr<CVideoBufferPoolNVDEC> m_videoBufferPool;
++};
++
++} // namespace NVDEC
+diff --git a/xbmc/settings/SettingConditions.cpp b/xbmc/settings/SettingConditions.cpp
+index e6ace10fb6..0aae90d5f4 100644
+--- a/xbmc/settings/SettingConditions.cpp
++++ b/xbmc/settings/SettingConditions.cpp
+@@ -397,6 +397,9 @@ void CSettingConditions::Initialize()
+ #ifdef HAVE_LIBVDPAU
+   m_simpleConditions.emplace("have_libvdpau");
+ #endif
++#ifdef HAVE_NVDEC
++  m_simpleConditions.emplace("have_nvdec");
++#endif
+ #ifdef TARGET_ANDROID
+   m_simpleConditions.emplace("has_mediacodec");
+ #endif
+diff --git a/xbmc/settings/Settings.h b/xbmc/settings/Settings.h
+index 9524c12cc3..bb58095144 100644
+--- a/xbmc/settings/Settings.h
++++ b/xbmc/settings/Settings.h
+@@ -129,6 +129,7 @@ public:
+       "videoplayer.usemediacodecsurface";
+   static constexpr auto SETTING_VIDEOPLAYER_USEDECODERFILTER = "videoplayer.usedecoderfilter";
+   static constexpr auto SETTING_VIDEOPLAYER_USEVDPAU = "videoplayer.usevdpau";
++  static constexpr auto SETTING_VIDEOPLAYER_USENVDEC = "videoplayer.usenvdec";
+   static constexpr auto SETTING_VIDEOPLAYER_USEVDPAUMIXER = "videoplayer.usevdpaumixer";
+   static constexpr auto SETTING_VIDEOPLAYER_USEVDPAUMPEG2 = "videoplayer.usevdpaumpeg2";
+   static constexpr auto SETTING_VIDEOPLAYER_USEVDPAUMPEG4 = "videoplayer.usevdpaumpeg4";
+-- 
+2.55.0
+
+
+From e18404b2840188fc7188943af44c865986821ee7 Mon Sep 17 00:00:00 2001
+From: Marcin <91057909+mskpluk@users.noreply.github.com>
+Date: Sun, 1 Nov 2026 04:53:14 +0000
+Subject: [PATCH 04/10] [VideoPlayer] Add NVDEC GL renderer
+
+Copies the decoded planes device-to-device into GL textures registered
+with CUDA (CUDA-GL interop), without a round trip through system memory.
+---
+ .../VideoRenderers/HwDecRender/CMakeLists.txt |   5 +
+ .../HwDecRender/RendererNVDECGL.cpp           | 293 ++++++++++++++++++
+ .../HwDecRender/RendererNVDECGL.h             |  60 ++++
+ 3 files changed, 358 insertions(+)
+ create mode 100644 xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGL.cpp
+ create mode 100644 xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGL.h
+
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/CMakeLists.txt b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/CMakeLists.txt
+index 5c7abff809..0095345ad4 100644
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/CMakeLists.txt
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/CMakeLists.txt
+@@ -20,6 +20,11 @@ if(TARGET ${APP_NAME_LC}::VAAPI)
+   endif()
+ endif()
+ 
++if(TARGET ${APP_NAME_LC}::NVDEC AND TARGET ${APP_NAME_LC}::OpenGl)
++  list(APPEND SOURCES RendererNVDECGL.cpp)
++  list(APPEND HEADERS RendererNVDECGL.h)
++endif()
++
+ if(TARGET ${APP_NAME_LC}::VDPAU)
+   list(APPEND SOURCES RendererVDPAU.cpp
+                       VdpauGL.cpp)
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGL.cpp b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGL.cpp
+new file mode 100644
+index 0000000000..9bfb1adfec
+--- /dev/null
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGL.cpp
+@@ -0,0 +1,293 @@
++/*
++ *  Copyright (C) 2026 Team Kodi
++ *  This file is part of Kodi - https://kodi.tv
++ *
++ *  SPDX-License-Identifier: GPL-2.0-or-later
++ *  See LICENSES/README.md for more information.
++ */
++
++#include "RendererNVDECGL.h"
++
++#include "../RenderFactory.h"
++#include "utils/GLUtils.h"
++#include "utils/log.h"
++
++using namespace NVDEC;
++
++namespace
++{
++bool CheckCU(CUresult result, const char* call)
++{
++  if (result == CUDA_SUCCESS)
++    return true;
++
++  const char* name = nullptr;
++  GetCudaFunctions()->cuGetErrorName(result, &name);
++  CLog::Log(LOGERROR, "NVDEC GL interop: {} failed: {}", call, name ? name : "unknown error");
++  return false;
++}
++
++//! Makes a CUDA context current on this thread for the lifetime of the scope.
++class CCudaContextScope
++{
++public:
++  explicit CCudaContextScope(CUcontext context)
++  {
++    m_ok = CheckCU(GetCudaFunctions()->cuCtxPushCurrent(context), "cuCtxPushCurrent");
++  }
++  ~CCudaContextScope()
++  {
++    if (m_ok)
++    {
++      CUcontext dummy;
++      GetCudaFunctions()->cuCtxPopCurrent(&dummy);
++    }
++  }
++  CCudaContextScope(const CCudaContextScope&) = delete;
++  CCudaContextScope& operator=(const CCudaContextScope&) = delete;
++
++  bool Ok() const { return m_ok; }
++
++private:
++  bool m_ok = false;
++};
++} // namespace
++
++CBaseRenderer* CRendererNVDECGL::Create(CVideoBuffer* buffer)
++{
++  if (dynamic_cast<CVideoBufferNVDEC*>(buffer))
++    return new CRendererNVDECGL();
++  return nullptr;
++}
++
++void CRendererNVDECGL::Register()
++{
++  if (GetCudaFunctions())
++    VIDEOPLAYER::CRendererFactory::RegisterRenderer("nvdec", CRendererNVDECGL::Create);
++}
++
++CRendererNVDECGL::~CRendererNVDECGL()
++{
++  // renderer destruction runs on the render thread with the GL context current
++  for (int i = 0; i < NUM_BUFFERS; ++i)
++    DeleteTexture(i);
++}
++
++bool CRendererNVDECGL::Configure(const VideoPicture& picture, float fps, unsigned int orientation)
++{
++  if (!dynamic_cast<CVideoBufferNVDEC*>(picture.videoBuffer))
++    return false;
++
++  m_interopFailed = false;
++  return CLinuxRendererGL::Configure(picture, fps, orientation);
++}
++
++bool CRendererNVDECGL::CreateTexture(int index)
++{
++  CPictureBuffer& buf = m_buffers[index];
++  YuvImage& im = buf.image;
++  CYuvPlane(&planes)[YuvImage::MAX_PLANES] = buf.fields[0];
++
++  DeleteTexture(index);
++
++  memset(&im, 0, sizeof(im));
++  memset(&planes, 0, sizeof(CYuvPlane[YuvImage::MAX_PLANES]));
++  im.height = m_sourceHeight;
++  im.width = m_sourceWidth;
++  im.cshift_x = 1;
++  im.cshift_y = 1;
++
++  // The real textures are created on first upload, once the surface format is known.
++  planes[0].id = 1;
++
++  return true;
++}
++
++void CRendererNVDECGL::DeleteTexture(int index)
++{
++  // The video buffer stays, CLinuxRendererGL releases it when it isn't kept over a flush.
++  ReleaseInterop(m_cudaTextures[index]);
++
++  CPictureBuffer& buf = m_buffers[index];
++  buf.loaded = false;
++  buf.fields[FIELD_FULL][0].id = 0;
++  buf.fields[FIELD_FULL][1].id = 0;
++  buf.fields[FIELD_FULL][2].id = 0;
++}
++
++bool CRendererNVDECGL::SetupInterop(CudaTextures& textures, const CVideoBufferNVDEC& buffer)
++{
++  const AVFrame* frame = buffer.GetFrame();
++  const bool deep = buffer.GetSwFormat() != AV_PIX_FMT_NV12;
++
++  // Plane 0: luma, plane 1: interleaved chroma at half resolution.
++  const GLint internalFormat[2] = {deep ? GL_R16 : GL_R8, deep ? GL_RG16 : GL_RG8};
++  const GLenum pixelFormat[2] = {GL_RED, GL_RG};
++  const GLenum pixelType = deep ? GL_UNSIGNED_SHORT : GL_UNSIGNED_BYTE;
++  const int width[2] = {frame->width, (frame->width + 1) / 2};
++  const int height[2] = {frame->height, (frame->height + 1) / 2};
++
++  const GLint filter = m_scalingMethod == VS_SCALINGMETHOD_NEAREST ? GL_NEAREST : GL_LINEAR;
++
++  glGenTextures(2, textures.id);
++  for (int p = 0; p < 2; ++p)
++  {
++    glBindTexture(GL_TEXTURE_2D, textures.id[p]);
++    glTexImage2D(GL_TEXTURE_2D, 0, internalFormat[p], width[p], height[p], 0, pixelFormat[p],
++                 pixelType, nullptr);
++    // Same filter UpdateVideoFilter() would have set, it doesn't run again for new textures.
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++  }
++  glBindTexture(GL_TEXTURE_2D, 0);
++  VerifyGLState();
++
++  textures.context = buffer.GetCudaContext();
++  textures.device = av_buffer_ref(buffer.GetDeviceRef());
++  CCudaContextScope scope(textures.context);
++  if (!scope.Ok())
++  {
++    ReleaseInterop(textures);
++    return false;
++  }
++
++  for (int p = 0; p < 2; ++p)
++  {
++    if (!CheckCU(GetCudaFunctions()->cuGraphicsGLRegisterImage(
++                     &textures.resource[p], textures.id[p], GL_TEXTURE_2D,
++                     CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD),
++                 "cuGraphicsGLRegisterImage"))
++    {
++      ReleaseInterop(textures);
++      return false;
++    }
++  }
++
++  textures.width = frame->width;
++  textures.height = frame->height;
++  textures.format = buffer.GetSwFormat();
++  return true;
++}
++
++void CRendererNVDECGL::ReleaseInterop(CudaTextures& textures)
++{
++  if (textures.context && (textures.resource[0] || textures.resource[1]))
++  {
++    CCudaContextScope scope(textures.context);
++    for (auto& resource : textures.resource)
++    {
++      if (resource && scope.Ok())
++        GetCudaFunctions()->cuGraphicsUnregisterResource(resource);
++      resource = nullptr;
++    }
++  }
++
++  if (textures.id[0] || textures.id[1])
++    glDeleteTextures(2, textures.id);
++
++  av_buffer_unref(&textures.device);
++
++  textures = CudaTextures{};
++}
++
++bool CRendererNVDECGL::UploadTexture(int index)
++{
++  CPictureBuffer& buf = m_buffers[index];
++  auto* buffer = dynamic_cast<CVideoBufferNVDEC*>(buf.videoBuffer);
++  if (!buffer)
++    return false;
++
++  // Render() calls this on every pass, copy each frame only once.
++  if (buf.loaded)
++  {
++    CalculateTextureSourceRects(index, 3);
++    return true;
++  }
++
++  if (m_interopFailed)
++    return false;
++
++  const AVFrame* frame = buffer->GetFrame();
++  CudaTextures& textures = m_cudaTextures[index];
++
++  if (textures.format != buffer->GetSwFormat() || textures.width != frame->width ||
++      textures.height != frame->height || textures.context != buffer->GetCudaContext())
++  {
++    ReleaseInterop(textures);
++    if (!SetupInterop(textures, *buffer))
++    {
++      SetInteropFailed();
++      m_interopFailed = true;
++      return false;
++    }
++  }
++
++  {
++    CCudaContextScope scope(textures.context);
++    CudaFunctions* cu = GetCudaFunctions();
++    bool ok = scope.Ok() && CheckCU(cu->cuGraphicsMapResources(2, textures.resource, nullptr),
++                                    "cuGraphicsMapResources");
++    const bool mapped = ok;
++
++    const int bytesPerSample = textures.format == AV_PIX_FMT_NV12 ? 1 : 2;
++    for (int p = 0; p < 2 && ok; ++p)
++    {
++      CUarray array = nullptr;
++      ok = CheckCU(cu->cuGraphicsSubResourceGetMappedArray(&array, textures.resource[p], 0, 0),
++                   "cuGraphicsSubResourceGetMappedArray");
++      if (!ok)
++        break;
++
++      // The chroma plane holds width/2 interleaved U/V pairs, i.e. width samples per row.
++      CUDA_MEMCPY2D copy{};
++      copy.srcMemoryType = CU_MEMORYTYPE_DEVICE;
++      copy.srcDevice = reinterpret_cast<CUdeviceptr>(frame->data[p]);
++      copy.srcPitch = static_cast<size_t>(frame->linesize[p]);
++      copy.dstMemoryType = CU_MEMORYTYPE_ARRAY;
++      copy.dstArray = array;
++      copy.WidthInBytes =
++          static_cast<size_t>(p == 0 ? frame->width : ((frame->width + 1) / 2) * 2) *
++          bytesPerSample;
++      copy.Height = static_cast<size_t>(p == 0 ? frame->height : (frame->height + 1) / 2);
++      ok = CheckCU(cu->cuMemcpy2D(&copy), "cuMemcpy2D");
++    }
++
++    // GL must not sample the textures while they are still mapped.
++    if (mapped)
++      ok = CheckCU(cu->cuGraphicsUnmapResources(2, textures.resource, nullptr),
++                   "cuGraphicsUnmapResources") &&
++           ok;
++    if (!ok)
++    {
++      SetInteropFailed();
++      m_interopFailed = true;
++      return false;
++    }
++  }
++
++  CYuvPlane(&planes)[3] = buf.fields[0];
++
++  planes[0].texwidth = frame->width;
++  planes[0].texheight = frame->height;
++  // Same rounding as the textures allocated in SetupInterop().
++  planes[1].texwidth = (frame->width + 1) / 2;
++  planes[1].texheight = (frame->height + 1) / 2;
++  planes[2].texwidth = planes[1].texwidth;
++  planes[2].texheight = planes[1].texheight;
++
++  for (int p = 0; p < 3; ++p)
++  {
++    planes[p].pixpertex_x = 1;
++    planes[p].pixpertex_y = 1;
++  }
++
++  planes[0].id = textures.id[0];
++  planes[1].id = textures.id[1];
++  planes[2].id = textures.id[1];
++
++  buf.loaded = true;
++  CalculateTextureSourceRects(index, 3);
++  return true;
++}
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGL.h b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGL.h
+new file mode 100644
+index 0000000000..10744859e2
+--- /dev/null
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGL.h
+@@ -0,0 +1,60 @@
++/*
++ *  Copyright (C) 2026 Team Kodi
++ *  This file is part of Kodi - https://kodi.tv
++ *
++ *  SPDX-License-Identifier: GPL-2.0-or-later
++ *  See LICENSES/README.md for more information.
++ */
++
++#pragma once
++
++#include "cores/VideoPlayer/DVDCodecs/Video/NVDEC.h"
++#include "cores/VideoPlayer/VideoRenderers/LinuxRendererGL.h"
++
++/*!
++ * \brief GL renderer for NVDEC frames.
++ *
++ * Decoded frames stay in GPU memory. Their planes are copied device-to-device
++ * into GL textures registered with CUDA (CUDA-GL interop), so no frame data
++ * goes through system RAM.
++ */
++class CRendererNVDECGL : public CLinuxRendererGL
++{
++public:
++  CRendererNVDECGL() = default;
++  ~CRendererNVDECGL() override;
++
++  static CBaseRenderer* Create(CVideoBuffer* buffer);
++  static void Register();
++
++  bool Configure(const VideoPicture& picture, float fps, unsigned int orientation) override;
++
++protected:
++  bool LoadShadersHook() override { return false; }
++  bool RenderHook(int idx) override { return false; }
++
++  // textures
++  bool UploadTexture(int index) override;
++  void DeleteTexture(int index) override;
++  bool CreateTexture(int index) override;
++
++  EShaderFormat GetShaderFormat() override { return SHADER_NV12; }
++
++private:
++  struct CudaTextures
++  {
++    GLuint id[2]{};
++    CUgraphicsResource resource[2]{};
++    CUcontext context = nullptr;
++    AVBufferRef* device = nullptr; // keeps the CUDA context alive
++    int width = 0;
++    int height = 0;
++    AVPixelFormat format = AV_PIX_FMT_NONE;
++  };
++
++  bool SetupInterop(CudaTextures& textures, const NVDEC::CVideoBufferNVDEC& buffer);
++  void ReleaseInterop(CudaTextures& textures);
++
++  CudaTextures m_cudaTextures[NUM_BUFFERS];
++  bool m_interopFailed = false;
++};
+-- 
+2.55.0
+
+
+From 57f459574347e56f4c50d8a12ed812cc45eefd17 Mon Sep 17 00:00:00 2001
+From: Marcin <91057909+mskpluk@users.noreply.github.com>
+Date: Fri, 13 Nov 2026 23:16:54 +0000
+Subject: [PATCH 05/10] [VideoRenderers] VDPAU: check the buffer type in
+ ConfigChanged
+
+---
+ .../VideoPlayer/VideoRenderers/HwDecRender/RendererVDPAU.cpp  | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererVDPAU.cpp b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererVDPAU.cpp
+index 47d973d8a4..715c66b151 100644
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererVDPAU.cpp
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererVDPAU.cpp
+@@ -70,6 +70,10 @@ bool CRendererVDPAU::Configure(const VideoPicture &picture, float fps, unsigned
+ bool CRendererVDPAU::ConfigChanged(const VideoPicture &picture)
+ {
+   CVdpauRenderPicture *pic = dynamic_cast<CVdpauRenderPicture*>(picture.videoBuffer);
++  // a buffer from another decoder, e.g. NVDEC after a stream change
++  if (!pic)
++    return true;
++
+   if (pic->procPic.isYuv && !m_isYuv)
+     return true;
+ 
+-- 
+2.55.0
+
+
+From dfa67a13b9298c92c50e71f03a81c4215e4ca16c Mon Sep 17 00:00:00 2001
+From: Marcin <91057909+mskpluk@users.noreply.github.com>
+Date: Sun, 1 Nov 2026 04:53:14 +0000
+Subject: [PATCH 06/10] [windowing] Register NVDEC on X11, Wayland and GBM
+
+Registers the hwaccel and GL renderer for the GLX path on X11, for Wayland
+EGL and for GBM with OpenGL.
+---
+ cmake/platform/linux/gbm.cmake                         |  1 +
+ xbmc/windowing/X11/WinSystemX11GLContext.cpp           |  9 +++++++++
+ xbmc/windowing/gbm/WinSystemGbmGLContext.cpp           | 10 ++++++++++
+ .../windowing/wayland/WinSystemWaylandEGLContextGL.cpp | 10 ++++++++++
+ 4 files changed, 30 insertions(+)
+
+diff --git a/cmake/platform/linux/gbm.cmake b/cmake/platform/linux/gbm.cmake
+index 0bc433b0db..4a721b2c68 100644
+--- a/cmake/platform/linux/gbm.cmake
++++ b/cmake/platform/linux/gbm.cmake
+@@ -3,6 +3,7 @@ list(APPEND PLATFORM_OPTIONAL_DEPS VAAPI)
+ 
+ if(APP_RENDER_SYSTEM STREQUAL "gl")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGl EGL)
++  list(APPEND PLATFORM_OPTIONAL_DEPS NVDEC)
+ elseif(APP_RENDER_SYSTEM STREQUAL "gles")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGLES EGL)
+ endif()
+diff --git a/xbmc/windowing/X11/WinSystemX11GLContext.cpp b/xbmc/windowing/X11/WinSystemX11GLContext.cpp
+index b4435b7449..3d155808c8 100644
+--- a/xbmc/windowing/X11/WinSystemX11GLContext.cpp
++++ b/xbmc/windowing/X11/WinSystemX11GLContext.cpp
+@@ -28,6 +28,11 @@
+ #include "windowing/GraphicContext.h"
+ #include "windowing/WindowSystemFactory.h"
+ 
++#if defined(HAVE_NVDEC)
++#include "cores/VideoPlayer/DVDCodecs/Video/NVDEC.h"
++#include "cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGL.h"
++#endif
++
+ #include <memory>
+ #include <mutex>
+ #include <vector>
+@@ -345,6 +350,10 @@ bool CWinSystemX11GLContext::RefreshGLContext(bool force)
+   {
+     VDPAURegister();
+     VDPAURegisterRender();
++#if defined(HAVE_NVDEC)
++    NVDEC::CDecoder::Register();
++    CRendererNVDECGL::Register();
++#endif
+   }
+   return success;
+ }
+diff --git a/xbmc/windowing/gbm/WinSystemGbmGLContext.cpp b/xbmc/windowing/gbm/WinSystemGbmGLContext.cpp
+index 4badbd064a..73b167fde5 100644
+--- a/xbmc/windowing/gbm/WinSystemGbmGLContext.cpp
++++ b/xbmc/windowing/gbm/WinSystemGbmGLContext.cpp
+@@ -35,6 +35,11 @@
+ 
+ #include <EGL/eglext.h>
+ 
++#if defined(HAVE_NVDEC)
++#include "cores/VideoPlayer/DVDCodecs/Video/NVDEC.h"
++#include "cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGL.h"
++#endif
++
+ using namespace KODI::WINDOWING::GBM;
+ 
+ using namespace std::chrono_literals;
+@@ -80,6 +85,11 @@ bool CWinSystemGbmGLContext::InitWindowSystem()
+     VAAPIRegister(m_vaapiProxy.get(), deepColor);
+   }
+ 
++#if defined(HAVE_NVDEC)
++  NVDEC::CDecoder::Register();
++  CRendererNVDECGL::Register();
++#endif
++
+   CScreenshotSurfaceGL::Register();
+ 
+   CBufferObjectFactory::ClearBufferObjects();
+diff --git a/xbmc/windowing/wayland/WinSystemWaylandEGLContextGL.cpp b/xbmc/windowing/wayland/WinSystemWaylandEGLContextGL.cpp
+index 5b5fb871b6..19b06fa61d 100644
+--- a/xbmc/windowing/wayland/WinSystemWaylandEGLContextGL.cpp
++++ b/xbmc/windowing/wayland/WinSystemWaylandEGLContextGL.cpp
+@@ -23,6 +23,11 @@
+ 
+ #include <EGL/eglext.h>
+ 
++#if defined(HAVE_NVDEC)
++#include "cores/VideoPlayer/DVDCodecs/Video/NVDEC.h"
++#include "cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGL.h"
++#endif
++
+ using namespace KODI::WINDOWING::WAYLAND;
+ 
+ void CWinSystemWaylandEGLContextGL::Register()
+@@ -57,6 +62,11 @@ bool CWinSystemWaylandEGLContextGL::InitWindowSystem()
+     WAYLAND::VAAPIRegister(m_vaapiProxy.get(), deepColor);
+   }
+ 
++#if defined(HAVE_NVDEC)
++  NVDEC::CDecoder::Register();
++  CRendererNVDECGL::Register();
++#endif
++
+   CBufferObjectFactory::ClearBufferObjects();
+ #if defined(HAVE_LINUX_MEMFD) && defined(HAVE_LINUX_UDMABUF)
+   CUDMABufferObject::Register();
+-- 
+2.55.0
+
+
+From c2cb6c3da333f69097df87466c76e2bccae3d977 Mon Sep 17 00:00:00 2001
+From: Marcin <91057909+mskpluk@users.noreply.github.com>
+Date: Fri, 13 Nov 2026 08:24:09 +0000
+Subject: [PATCH 07/10] [VideoPlayer] NVDEC: use the CUDA device that drives
+ the display
+
+---
+ .../VideoPlayer/DVDCodecs/Video/NVDEC.cpp     | 101 +++++++++++++++++-
+ .../cores/VideoPlayer/DVDCodecs/Video/NVDEC.h |  11 +-
+ xbmc/windowing/X11/WinSystemX11GLContext.cpp  |   4 +-
+ xbmc/windowing/gbm/WinSystemGbmGLContext.cpp  |   4 +-
+ .../wayland/WinSystemWaylandEGLContextGL.cpp  |   4 +-
+ 5 files changed, 113 insertions(+), 11 deletions(-)
+
+diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.cpp b/xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.cpp
+index c3047efec0..20ceb99fb0 100644
+--- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.cpp
++++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.cpp
+@@ -17,12 +17,20 @@
+ #include "settings/Settings.h"
+ #include "settings/SettingsComponent.h"
+ #include "settings/lib/Setting.h"
++#include "utils/StringUtils.h"
+ #include "utils/log.h"
+ 
++#include <algorithm>
+ #include <atomic>
+ #include <list>
+ #include <mutex>
+ #include <optional>
++#include <string>
++#include <string_view>
++
++#include "system_gl.h"
++
++#include <EGL/eglext.h>
+ 
+ extern "C"
+ {
+@@ -40,6 +48,67 @@ namespace
+ std::atomic<bool> interopFailed{false};
+ //! bwdif_cuda failed, interlaced streams are left to the other decoders
+ std::atomic<bool> deinterlacerFailed{false};
++//! CUDA device that renders the display, -1 for the CUDA default device
++std::atomic<int> cudaDeviceIndex{-1};
++
++//! The CUDA device behind an EGL display, from EGL_NV_device_cuda.
++std::optional<CUdevice> GetEGLCudaDevice(EGLDisplay display)
++{
++  const auto queryDisplayAttrib = reinterpret_cast<PFNEGLQUERYDISPLAYATTRIBEXTPROC>(
++      eglGetProcAddress("eglQueryDisplayAttribEXT"));
++  const auto queryDeviceString = reinterpret_cast<PFNEGLQUERYDEVICESTRINGEXTPROC>(
++      eglGetProcAddress("eglQueryDeviceStringEXT"));
++  const auto queryDeviceAttrib = reinterpret_cast<PFNEGLQUERYDEVICEATTRIBEXTPROC>(
++      eglGetProcAddress("eglQueryDeviceAttribEXT"));
++
++  EGLAttrib device = 0;
++  if (!queryDisplayAttrib || !queryDeviceString || !queryDeviceAttrib ||
++      !queryDisplayAttrib(display, EGL_DEVICE_EXT, &device) || !device)
++    return std::nullopt;
++
++  const auto eglDevice = reinterpret_cast<EGLDeviceEXT>(device);
++  const char* extensions = queryDeviceString(eglDevice, EGL_EXTENSIONS);
++  if (!extensions)
++    return std::nullopt;
++
++  const std::vector<std::string> list = StringUtils::Split(extensions, ' ');
++  EGLAttrib cudaDevice = 0;
++  if (std::ranges::find(list, "EGL_NV_device_cuda") == list.end() ||
++      !queryDeviceAttrib(eglDevice, EGL_CUDA_DEVICE_NV, &cudaDevice))
++    return std::nullopt;
++
++  return static_cast<CUdevice>(cudaDevice);
++}
++
++//! The CUDA device behind the current GL context.
++std::optional<CUdevice> GetGLCudaDevice()
++{
++  unsigned int count = 0;
++  CUdevice device;
++  if (GetCudaFunctions()->cuGLGetDevices(&count, &device, 1, CU_GL_DEVICE_LIST_ALL) !=
++          CUDA_SUCCESS ||
++      count == 0)
++    return std::nullopt;
++
++  return device;
++}
++
++//! The ordinal FFmpeg takes to open a CUDA device.
++std::optional<int> ToDeviceIndex(CUdevice device)
++{
++  CudaFunctions* cu = GetCudaFunctions();
++  int count = 0;
++  if (cu->cuDeviceGetCount(&count) != CUDA_SUCCESS)
++    return std::nullopt;
++
++  for (int i = 0; i < count; ++i)
++  {
++    CUdevice candidate;
++    if (cu->cuDeviceGet(&candidate, i) == CUDA_SUCCESS && candidate == device)
++      return i;
++  }
++  return std::nullopt;
++}
+ 
+ bool IsSupportedSwFormat(AVPixelFormat fmt)
+ {
+@@ -301,16 +370,36 @@ IHardwareDecoder* CDecoder::Create(CDVDStreamInfo& hint,
+   return new CDecoder(hint, processInfo);
+ }
+ 
+-void CDecoder::Register()
++bool CDecoder::Register(EGLDisplay display)
+ {
++  cudaDeviceIndex = -1;
++
++  // Don't load CUDA, which wakes a discrete GPU, when another GPU renders the display.
++  const char* vendor = display != EGL_NO_DISPLAY
++                           ? eglQueryString(display, EGL_VENDOR)
++                           : reinterpret_cast<const char*>(glGetString(GL_VENDOR));
++  if (!vendor || std::string_view(vendor).find("NVIDIA") == std::string_view::npos)
++    return false;
++
+   if (!GetCudaFunctions())
+-    return;
++    return false;
++
++  // Decode on the GPU that renders the display, CUDA-GL interop needs both on one GPU.
++  const auto device = display != EGL_NO_DISPLAY ? GetEGLCudaDevice(display) : GetGLCudaDevice();
++  const auto index = device ? ToDeviceIndex(*device) : std::nullopt;
++  if (index)
++  {
++    cudaDeviceIndex = *index;
++    CLog::Log(LOGINFO, "NVDEC: display is on CUDA device {}", *index);
++  }
++  else
++    CLog::Log(LOGINFO, "NVDEC: CUDA device of the display not found, using the default device");
+ 
+   CDVDFactoryCodec::RegisterHWAccel("nvdec", CDecoder::Create);
+ 
+   auto settingsComponent = CServiceBroker::GetSettingsComponent();
+   if (!settingsComponent || !settingsComponent->GetSettings())
+-    return;
++    return true;
+ 
+   auto setting =
+       settingsComponent->GetSettings()->GetSetting(CSettings::SETTING_VIDEOPLAYER_USENVDEC);
+@@ -318,6 +407,7 @@ void CDecoder::Register()
+     CLog::Log(LOGERROR, "Failed to load setting for: {}", CSettings::SETTING_VIDEOPLAYER_USENVDEC);
+   else
+     setting->SetVisible(true);
++  return true;
+ }
+ 
+ CDecoder::CDecoder(CDVDStreamInfo& hint, CProcessInfo& processInfo)
+@@ -338,7 +428,10 @@ CDecoder::~CDecoder()
+ 
+ bool CDecoder::Open(AVCodecContext* avctx, AVCodecContext* mainctx, const enum AVPixelFormat fmt)
+ {
+-  if (av_hwdevice_ctx_create(&m_deviceRef, AV_HWDEVICE_TYPE_CUDA, nullptr, nullptr, 0) < 0)
++  const int index = cudaDeviceIndex;
++  const std::string device = index >= 0 ? std::to_string(index) : std::string();
++  if (av_hwdevice_ctx_create(&m_deviceRef, AV_HWDEVICE_TYPE_CUDA,
++                             device.empty() ? nullptr : device.c_str(), nullptr, 0) < 0)
+   {
+     CLog::Log(LOGERROR, "NVDEC: failed to create CUDA device context");
+     return false;
+diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.h b/xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.h
+index 8f9792e36c..1a9dcd4bf8 100644
+--- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.h
++++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.h
+@@ -16,6 +16,8 @@
+ #include <memory>
+ #include <vector>
+ 
++#include <EGL/egl.h>
++
+ // Must come before libavutil/hwcontext_cuda.h, which otherwise includes the CUDA toolkit's cuda.h.
+ #include <ffnvcodec/dynlink_loader.h>
+ 
+@@ -92,7 +94,14 @@ public:
+   static IHardwareDecoder* Create(CDVDStreamInfo& hint,
+                                   CProcessInfo& processInfo,
+                                   AVPixelFormat fmt);
+-  static void Register();
++  /*!
++   * \brief Registers the decoder if an NVIDIA GPU renders the display and
++   * picks the CUDA device of that GPU.
++   * \param display EGL display of the window system, or EGL_NO_DISPLAY to query
++   * the current GL context
++   * \return true if registered, the caller then registers the renderer
++   */
++  static bool Register(EGLDisplay display = EGL_NO_DISPLAY);
+ 
+   bool Open(AVCodecContext* avctx, AVCodecContext* mainctx, const enum AVPixelFormat) override;
+   CDVDVideoCodec::VCReturn Decode(AVCodecContext* avctx, AVFrame* frame) override;
+diff --git a/xbmc/windowing/X11/WinSystemX11GLContext.cpp b/xbmc/windowing/X11/WinSystemX11GLContext.cpp
+index 3d155808c8..3544e863a7 100644
+--- a/xbmc/windowing/X11/WinSystemX11GLContext.cpp
++++ b/xbmc/windowing/X11/WinSystemX11GLContext.cpp
+@@ -351,8 +351,8 @@ bool CWinSystemX11GLContext::RefreshGLContext(bool force)
+     VDPAURegister();
+     VDPAURegisterRender();
+ #if defined(HAVE_NVDEC)
+-    NVDEC::CDecoder::Register();
+-    CRendererNVDECGL::Register();
++    if (NVDEC::CDecoder::Register())
++      CRendererNVDECGL::Register();
+ #endif
+   }
+   return success;
+diff --git a/xbmc/windowing/gbm/WinSystemGbmGLContext.cpp b/xbmc/windowing/gbm/WinSystemGbmGLContext.cpp
+index 73b167fde5..a9460ae453 100644
+--- a/xbmc/windowing/gbm/WinSystemGbmGLContext.cpp
++++ b/xbmc/windowing/gbm/WinSystemGbmGLContext.cpp
+@@ -86,8 +86,8 @@ bool CWinSystemGbmGLContext::InitWindowSystem()
+   }
+ 
+ #if defined(HAVE_NVDEC)
+-  NVDEC::CDecoder::Register();
+-  CRendererNVDECGL::Register();
++  if (NVDEC::CDecoder::Register(m_eglContext.GetEGLDisplay()))
++    CRendererNVDECGL::Register();
+ #endif
+ 
+   CScreenshotSurfaceGL::Register();
+diff --git a/xbmc/windowing/wayland/WinSystemWaylandEGLContextGL.cpp b/xbmc/windowing/wayland/WinSystemWaylandEGLContextGL.cpp
+index 19b06fa61d..07b338bc92 100644
+--- a/xbmc/windowing/wayland/WinSystemWaylandEGLContextGL.cpp
++++ b/xbmc/windowing/wayland/WinSystemWaylandEGLContextGL.cpp
+@@ -63,8 +63,8 @@ bool CWinSystemWaylandEGLContextGL::InitWindowSystem()
+   }
+ 
+ #if defined(HAVE_NVDEC)
+-  NVDEC::CDecoder::Register();
+-  CRendererNVDECGL::Register();
++  if (NVDEC::CDecoder::Register(m_eglContext.GetEGLDisplay()))
++    CRendererNVDECGL::Register();
+ #endif
+ 
+   CBufferObjectFactory::ClearBufferObjects();
+-- 
+2.55.0
+
+
+From d73c56440f8dde047cf71580d5c516690618faf8 Mon Sep 17 00:00:00 2001
+From: Marcin <91057909+mskpluk@users.noreply.github.com>
+Date: Mon, 30 Nov 2026 11:04:33 +0000
+Subject: [PATCH 08/10] [cmake] Add ENABLE_NVDEC_X11
+
+Allows leaving NVDEC out on X11 in a build that also targets Wayland or GBM.
+---
+ cmake/platform/linux/x11.cmake               | 8 +++++++-
+ xbmc/windowing/X11/WinSystemX11GLContext.cpp | 4 ++--
+ 2 files changed, 9 insertions(+), 3 deletions(-)
+
+diff --git a/cmake/platform/linux/x11.cmake b/cmake/platform/linux/x11.cmake
+index 5f9706b968..5455220e07 100644
+--- a/cmake/platform/linux/x11.cmake
++++ b/cmake/platform/linux/x11.cmake
+@@ -3,7 +3,13 @@ list(APPEND PLATFORM_OPTIONAL_DEPS VAAPI)
+ 
+ if(APP_RENDER_SYSTEM STREQUAL "gl")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGl)
+-  list(APPEND PLATFORM_OPTIONAL_DEPS GLX VDPAU NVDEC)
++  list(APPEND PLATFORM_OPTIONAL_DEPS GLX VDPAU)
++
++  option(ENABLE_NVDEC_X11 "Enable NVDEC support on X11?" ON)
++  if(ENABLE_NVDEC_X11)
++    list(APPEND PLATFORM_OPTIONAL_DEPS NVDEC)
++    list(APPEND ARCH_DEFINES -DHAVE_NVDEC_X11=1)
++  endif()
+ elseif(APP_RENDER_SYSTEM STREQUAL "gles")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGLES)
+ endif()
+diff --git a/xbmc/windowing/X11/WinSystemX11GLContext.cpp b/xbmc/windowing/X11/WinSystemX11GLContext.cpp
+index 3544e863a7..17faeb199f 100644
+--- a/xbmc/windowing/X11/WinSystemX11GLContext.cpp
++++ b/xbmc/windowing/X11/WinSystemX11GLContext.cpp
+@@ -28,7 +28,7 @@
+ #include "windowing/GraphicContext.h"
+ #include "windowing/WindowSystemFactory.h"
+ 
+-#if defined(HAVE_NVDEC)
++#if defined(HAVE_NVDEC) && defined(HAVE_NVDEC_X11)
+ #include "cores/VideoPlayer/DVDCodecs/Video/NVDEC.h"
+ #include "cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGL.h"
+ #endif
+@@ -350,7 +350,7 @@ bool CWinSystemX11GLContext::RefreshGLContext(bool force)
+   {
+     VDPAURegister();
+     VDPAURegisterRender();
+-#if defined(HAVE_NVDEC)
++#if defined(HAVE_NVDEC) && defined(HAVE_NVDEC_X11)
+     if (NVDEC::CDecoder::Register())
+       CRendererNVDECGL::Register();
+ #endif
+-- 
+2.55.0
+
+
+From 5c996aa6137b4eaacd6f18e7f47c7228f1e8aacc Mon Sep 17 00:00:00 2001
+From: Marcin <91057909+mskpluk@users.noreply.github.com>
+Date: Mon, 30 Nov 2026 11:25:02 +0000
+Subject: [PATCH 09/10] [VideoRenderers] NVDEC: move the CUDA-GL interop out of
+ the GL renderer
+
+---
+ .../VideoRenderers/HwDecRender/CMakeLists.txt |  10 +-
+ .../HwDecRender/NVDECTextures.cpp             | 201 ++++++++++++++++++
+ .../HwDecRender/NVDECTextures.h               |  55 +++++
+ .../HwDecRender/RendererNVDECGL.cpp           | 191 ++---------------
+ .../HwDecRender/RendererNVDECGL.h             |  22 +-
+ 5 files changed, 278 insertions(+), 201 deletions(-)
+ create mode 100644 xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/NVDECTextures.cpp
+ create mode 100644 xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/NVDECTextures.h
+
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/CMakeLists.txt b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/CMakeLists.txt
+index 0095345ad4..f946795020 100644
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/CMakeLists.txt
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/CMakeLists.txt
+@@ -20,9 +20,13 @@ if(TARGET ${APP_NAME_LC}::VAAPI)
+   endif()
+ endif()
+ 
+-if(TARGET ${APP_NAME_LC}::NVDEC AND TARGET ${APP_NAME_LC}::OpenGl)
+-  list(APPEND SOURCES RendererNVDECGL.cpp)
+-  list(APPEND HEADERS RendererNVDECGL.h)
++if(TARGET ${APP_NAME_LC}::NVDEC)
++  list(APPEND SOURCES NVDECTextures.cpp)
++  list(APPEND HEADERS NVDECTextures.h)
++  if(TARGET ${APP_NAME_LC}::OpenGl)
++    list(APPEND SOURCES RendererNVDECGL.cpp)
++    list(APPEND HEADERS RendererNVDECGL.h)
++  endif()
+ endif()
+ 
+ if(TARGET ${APP_NAME_LC}::VDPAU)
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/NVDECTextures.cpp b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/NVDECTextures.cpp
+new file mode 100644
+index 0000000000..efc119a844
+--- /dev/null
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/NVDECTextures.cpp
+@@ -0,0 +1,201 @@
++/*
++ *  Copyright (C) 2026 Team Kodi
++ *  This file is part of Kodi - https://kodi.tv
++ *
++ *  SPDX-License-Identifier: GPL-2.0-or-later
++ *  See LICENSES/README.md for more information.
++ */
++
++#include "NVDECTextures.h"
++
++#include "utils/GLUtils.h"
++#include "utils/log.h"
++
++using namespace NVDEC;
++
++namespace
++{
++#if defined(HAS_GLES)
++// GLES 3 core and GL_EXT_texture_norm16, same values as in desktop GL.
++constexpr GLint FORMAT_R8 = GL_R8_EXT;
++constexpr GLint FORMAT_RG8 = GL_RG8_EXT;
++constexpr GLint FORMAT_R16 = GL_R16_EXT;
++constexpr GLint FORMAT_RG16 = GL_RG16_EXT;
++constexpr GLenum FORMAT_RED = GL_RED_EXT;
++constexpr GLenum FORMAT_RG = GL_RG_EXT;
++#else
++constexpr GLint FORMAT_R8 = GL_R8;
++constexpr GLint FORMAT_RG8 = GL_RG8;
++constexpr GLint FORMAT_R16 = GL_R16;
++constexpr GLint FORMAT_RG16 = GL_RG16;
++constexpr GLenum FORMAT_RED = GL_RED;
++constexpr GLenum FORMAT_RG = GL_RG;
++#endif
++
++bool CheckCU(CUresult result, const char* call)
++{
++  if (result == CUDA_SUCCESS)
++    return true;
++
++  const char* name = nullptr;
++  GetCudaFunctions()->cuGetErrorName(result, &name);
++  CLog::Log(LOGERROR, "NVDEC GL interop: {} failed: {}", call, name ? name : "unknown error");
++  return false;
++}
++
++//! Makes a CUDA context current on this thread for the lifetime of the scope.
++class CCudaContextScope
++{
++public:
++  explicit CCudaContextScope(CUcontext context)
++  {
++    m_ok = CheckCU(GetCudaFunctions()->cuCtxPushCurrent(context), "cuCtxPushCurrent");
++  }
++  ~CCudaContextScope()
++  {
++    if (m_ok)
++    {
++      CUcontext dummy;
++      GetCudaFunctions()->cuCtxPopCurrent(&dummy);
++    }
++  }
++  CCudaContextScope(const CCudaContextScope&) = delete;
++  CCudaContextScope& operator=(const CCudaContextScope&) = delete;
++
++  bool Ok() const { return m_ok; }
++
++private:
++  bool m_ok = false;
++};
++} // namespace
++
++bool CNVDECTextures::Upload(const CVideoBufferNVDEC& buffer, GLint filter)
++{
++  const AVFrame* frame = buffer.GetFrame();
++
++  if (m_format != buffer.GetSwFormat() || m_width != frame->width || m_height != frame->height ||
++      m_context != buffer.GetCudaContext())
++  {
++    Release();
++    if (!Setup(buffer, filter))
++    {
++      Release();
++      return false;
++    }
++  }
++
++  return Copy(buffer);
++}
++
++bool CNVDECTextures::Setup(const CVideoBufferNVDEC& buffer, GLint filter)
++{
++  const AVFrame* frame = buffer.GetFrame();
++  const bool deep = buffer.GetSwFormat() != AV_PIX_FMT_NV12;
++
++  const GLint internalFormat[2] = {deep ? FORMAT_R16 : FORMAT_R8, deep ? FORMAT_RG16 : FORMAT_RG8};
++  const GLenum pixelFormat[2] = {FORMAT_RED, FORMAT_RG};
++  const GLenum pixelType = deep ? GL_UNSIGNED_SHORT : GL_UNSIGNED_BYTE;
++  const int width[2] = {frame->width, (frame->width + 1) / 2};
++  const int height[2] = {frame->height, (frame->height + 1) / 2};
++
++  glGenTextures(2, m_id.data());
++  for (int p = 0; p < 2; ++p)
++  {
++    glBindTexture(GL_TEXTURE_2D, m_id[p]);
++    glTexImage2D(GL_TEXTURE_2D, 0, internalFormat[p], width[p], height[p], 0, pixelFormat[p],
++                 pixelType, nullptr);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++  }
++  glBindTexture(GL_TEXTURE_2D, 0);
++  VerifyGLState();
++
++  m_context = buffer.GetCudaContext();
++  m_device = av_buffer_ref(buffer.GetDeviceRef());
++  if (!m_device)
++    return false;
++
++  CCudaContextScope scope(m_context);
++  if (!scope.Ok())
++    return false;
++
++  // Fails as well when the texture format isn't supported and has no storage.
++  for (int p = 0; p < 2; ++p)
++  {
++    if (!CheckCU(
++            GetCudaFunctions()->cuGraphicsGLRegisterImage(&m_resource[p], m_id[p], GL_TEXTURE_2D,
++                                                          CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD),
++            "cuGraphicsGLRegisterImage"))
++      return false;
++  }
++
++  m_width = frame->width;
++  m_height = frame->height;
++  m_format = buffer.GetSwFormat();
++  return true;
++}
++
++bool CNVDECTextures::Copy(const CVideoBufferNVDEC& buffer)
++{
++  const AVFrame* frame = buffer.GetFrame();
++  CudaFunctions* cu = GetCudaFunctions();
++
++  CCudaContextScope scope(m_context);
++  if (!scope.Ok() ||
++      !CheckCU(cu->cuGraphicsMapResources(2, m_resource.data(), nullptr), "cuGraphicsMapResources"))
++    return false;
++
++  bool ok = true;
++  const int bytesPerSample = m_format == AV_PIX_FMT_NV12 ? 1 : 2;
++  for (int p = 0; p < 2 && ok; ++p)
++  {
++    CUarray array = nullptr;
++    ok = CheckCU(cu->cuGraphicsSubResourceGetMappedArray(&array, m_resource[p], 0, 0),
++                 "cuGraphicsSubResourceGetMappedArray");
++    if (!ok)
++      break;
++
++    // The chroma plane holds width/2 interleaved U/V pairs, i.e. width samples per row.
++    CUDA_MEMCPY2D copy{};
++    copy.srcMemoryType = CU_MEMORYTYPE_DEVICE;
++    copy.srcDevice = reinterpret_cast<CUdeviceptr>(frame->data[p]);
++    copy.srcPitch = static_cast<size_t>(frame->linesize[p]);
++    copy.dstMemoryType = CU_MEMORYTYPE_ARRAY;
++    copy.dstArray = array;
++    copy.WidthInBytes =
++        static_cast<size_t>(p == 0 ? frame->width : ((frame->width + 1) / 2) * 2) * bytesPerSample;
++    copy.Height = static_cast<size_t>(p == 0 ? frame->height : (frame->height + 1) / 2);
++    ok = CheckCU(cu->cuMemcpy2D(&copy), "cuMemcpy2D");
++  }
++
++  // GL must not sample the textures while they are still mapped.
++  return CheckCU(cu->cuGraphicsUnmapResources(2, m_resource.data(), nullptr),
++                 "cuGraphicsUnmapResources") &&
++         ok;
++}
++
++void CNVDECTextures::Release()
++{
++  if (m_context && (m_resource[0] || m_resource[1]))
++  {
++    CCudaContextScope scope(m_context);
++    for (const auto& resource : m_resource)
++    {
++      if (resource && scope.Ok())
++        GetCudaFunctions()->cuGraphicsUnregisterResource(resource);
++    }
++  }
++  m_resource = {};
++
++  if (m_id[0] || m_id[1])
++    glDeleteTextures(2, m_id.data());
++  m_id = {};
++
++  av_buffer_unref(&m_device);
++  m_context = nullptr;
++  m_width = 0;
++  m_height = 0;
++  m_format = AV_PIX_FMT_NONE;
++}
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/NVDECTextures.h b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/NVDECTextures.h
+new file mode 100644
+index 0000000000..2117a1729a
+--- /dev/null
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/NVDECTextures.h
+@@ -0,0 +1,55 @@
++/*
++ *  Copyright (C) 2026 Team Kodi
++ *  This file is part of Kodi - https://kodi.tv
++ *
++ *  SPDX-License-Identifier: GPL-2.0-or-later
++ *  See LICENSES/README.md for more information.
++ */
++
++#pragma once
++
++#include "cores/VideoPlayer/DVDCodecs/Video/NVDEC.h"
++
++#include <array>
++
++#include "system_gl.h"
++
++namespace NVDEC
++{
++
++/*!
++ * \brief GL or GLES textures of one NVDEC frame.
++ *
++ * The planes are copied device-to-device into textures registered with CUDA
++ * (CUDA-GL interop), so no frame data goes through system RAM. All methods need
++ * the GL context current.
++ */
++class CNVDECTextures
++{
++public:
++  CNVDECTextures() = default;
++  ~CNVDECTextures() { Release(); }
++  CNVDECTextures(const CNVDECTextures&) = delete;
++  CNVDECTextures& operator=(const CNVDECTextures&) = delete;
++
++  //! Copies the frame, the textures are (re)created when the format changes.
++  bool Upload(const CVideoBufferNVDEC& buffer, GLint filter);
++  void Release();
++
++  //! Plane 0: luma, plane 1: interleaved chroma at half resolution.
++  GLuint GetId(int plane) const { return m_id[plane]; }
++
++private:
++  bool Setup(const CVideoBufferNVDEC& buffer, GLint filter);
++  bool Copy(const CVideoBufferNVDEC& buffer);
++
++  std::array<GLuint, 2> m_id{};
++  std::array<CUgraphicsResource, 2> m_resource{};
++  CUcontext m_context = nullptr;
++  AVBufferRef* m_device = nullptr; // keeps the CUDA context alive
++  int m_width = 0;
++  int m_height = 0;
++  AVPixelFormat m_format = AV_PIX_FMT_NONE;
++};
++
++} // namespace NVDEC
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGL.cpp b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGL.cpp
+index 9bfb1adfec..87e1eab9ed 100644
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGL.cpp
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGL.cpp
+@@ -9,50 +9,9 @@
+ #include "RendererNVDECGL.h"
+ 
+ #include "../RenderFactory.h"
+-#include "utils/GLUtils.h"
+-#include "utils/log.h"
+ 
+ using namespace NVDEC;
+ 
+-namespace
+-{
+-bool CheckCU(CUresult result, const char* call)
+-{
+-  if (result == CUDA_SUCCESS)
+-    return true;
+-
+-  const char* name = nullptr;
+-  GetCudaFunctions()->cuGetErrorName(result, &name);
+-  CLog::Log(LOGERROR, "NVDEC GL interop: {} failed: {}", call, name ? name : "unknown error");
+-  return false;
+-}
+-
+-//! Makes a CUDA context current on this thread for the lifetime of the scope.
+-class CCudaContextScope
+-{
+-public:
+-  explicit CCudaContextScope(CUcontext context)
+-  {
+-    m_ok = CheckCU(GetCudaFunctions()->cuCtxPushCurrent(context), "cuCtxPushCurrent");
+-  }
+-  ~CCudaContextScope()
+-  {
+-    if (m_ok)
+-    {
+-      CUcontext dummy;
+-      GetCudaFunctions()->cuCtxPopCurrent(&dummy);
+-    }
+-  }
+-  CCudaContextScope(const CCudaContextScope&) = delete;
+-  CCudaContextScope& operator=(const CCudaContextScope&) = delete;
+-
+-  bool Ok() const { return m_ok; }
+-
+-private:
+-  bool m_ok = false;
+-};
+-} // namespace
+-
+ CBaseRenderer* CRendererNVDECGL::Create(CVideoBuffer* buffer)
+ {
+   if (dynamic_cast<CVideoBufferNVDEC*>(buffer))
+@@ -106,7 +65,7 @@ bool CRendererNVDECGL::CreateTexture(int index)
+ void CRendererNVDECGL::DeleteTexture(int index)
+ {
+   // The video buffer stays, CLinuxRendererGL releases it when it isn't kept over a flush.
+-  ReleaseInterop(m_cudaTextures[index]);
++  m_cudaTextures[index].Release();
+ 
+   CPictureBuffer& buf = m_buffers[index];
+   buf.loaded = false;
+@@ -115,83 +74,6 @@ void CRendererNVDECGL::DeleteTexture(int index)
+   buf.fields[FIELD_FULL][2].id = 0;
+ }
+ 
+-bool CRendererNVDECGL::SetupInterop(CudaTextures& textures, const CVideoBufferNVDEC& buffer)
+-{
+-  const AVFrame* frame = buffer.GetFrame();
+-  const bool deep = buffer.GetSwFormat() != AV_PIX_FMT_NV12;
+-
+-  // Plane 0: luma, plane 1: interleaved chroma at half resolution.
+-  const GLint internalFormat[2] = {deep ? GL_R16 : GL_R8, deep ? GL_RG16 : GL_RG8};
+-  const GLenum pixelFormat[2] = {GL_RED, GL_RG};
+-  const GLenum pixelType = deep ? GL_UNSIGNED_SHORT : GL_UNSIGNED_BYTE;
+-  const int width[2] = {frame->width, (frame->width + 1) / 2};
+-  const int height[2] = {frame->height, (frame->height + 1) / 2};
+-
+-  const GLint filter = m_scalingMethod == VS_SCALINGMETHOD_NEAREST ? GL_NEAREST : GL_LINEAR;
+-
+-  glGenTextures(2, textures.id);
+-  for (int p = 0; p < 2; ++p)
+-  {
+-    glBindTexture(GL_TEXTURE_2D, textures.id[p]);
+-    glTexImage2D(GL_TEXTURE_2D, 0, internalFormat[p], width[p], height[p], 0, pixelFormat[p],
+-                 pixelType, nullptr);
+-    // Same filter UpdateVideoFilter() would have set, it doesn't run again for new textures.
+-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+-  }
+-  glBindTexture(GL_TEXTURE_2D, 0);
+-  VerifyGLState();
+-
+-  textures.context = buffer.GetCudaContext();
+-  textures.device = av_buffer_ref(buffer.GetDeviceRef());
+-  CCudaContextScope scope(textures.context);
+-  if (!scope.Ok())
+-  {
+-    ReleaseInterop(textures);
+-    return false;
+-  }
+-
+-  for (int p = 0; p < 2; ++p)
+-  {
+-    if (!CheckCU(GetCudaFunctions()->cuGraphicsGLRegisterImage(
+-                     &textures.resource[p], textures.id[p], GL_TEXTURE_2D,
+-                     CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD),
+-                 "cuGraphicsGLRegisterImage"))
+-    {
+-      ReleaseInterop(textures);
+-      return false;
+-    }
+-  }
+-
+-  textures.width = frame->width;
+-  textures.height = frame->height;
+-  textures.format = buffer.GetSwFormat();
+-  return true;
+-}
+-
+-void CRendererNVDECGL::ReleaseInterop(CudaTextures& textures)
+-{
+-  if (textures.context && (textures.resource[0] || textures.resource[1]))
+-  {
+-    CCudaContextScope scope(textures.context);
+-    for (auto& resource : textures.resource)
+-    {
+-      if (resource && scope.Ok())
+-        GetCudaFunctions()->cuGraphicsUnregisterResource(resource);
+-      resource = nullptr;
+-    }
+-  }
+-
+-  if (textures.id[0] || textures.id[1])
+-    glDeleteTextures(2, textures.id);
+-
+-  av_buffer_unref(&textures.device);
+-
+-  textures = CudaTextures{};
+-}
+-
+ bool CRendererNVDECGL::UploadTexture(int index)
+ {
+   CPictureBuffer& buf = m_buffers[index];
+@@ -209,69 +91,22 @@ bool CRendererNVDECGL::UploadTexture(int index)
+   if (m_interopFailed)
+     return false;
+ 
+-  const AVFrame* frame = buffer->GetFrame();
+-  CudaTextures& textures = m_cudaTextures[index];
+-
+-  if (textures.format != buffer->GetSwFormat() || textures.width != frame->width ||
+-      textures.height != frame->height || textures.context != buffer->GetCudaContext())
+-  {
+-    ReleaseInterop(textures);
+-    if (!SetupInterop(textures, *buffer))
+-    {
+-      SetInteropFailed();
+-      m_interopFailed = true;
+-      return false;
+-    }
+-  }
+-
++  // Same filter UpdateVideoFilter() would have set, it doesn't run again for new textures.
++  const GLint filter = m_scalingMethod == VS_SCALINGMETHOD_NEAREST ? GL_NEAREST : GL_LINEAR;
++  CNVDECTextures& textures = m_cudaTextures[index];
++  if (!textures.Upload(*buffer, filter))
+   {
+-    CCudaContextScope scope(textures.context);
+-    CudaFunctions* cu = GetCudaFunctions();
+-    bool ok = scope.Ok() && CheckCU(cu->cuGraphicsMapResources(2, textures.resource, nullptr),
+-                                    "cuGraphicsMapResources");
+-    const bool mapped = ok;
+-
+-    const int bytesPerSample = textures.format == AV_PIX_FMT_NV12 ? 1 : 2;
+-    for (int p = 0; p < 2 && ok; ++p)
+-    {
+-      CUarray array = nullptr;
+-      ok = CheckCU(cu->cuGraphicsSubResourceGetMappedArray(&array, textures.resource[p], 0, 0),
+-                   "cuGraphicsSubResourceGetMappedArray");
+-      if (!ok)
+-        break;
+-
+-      // The chroma plane holds width/2 interleaved U/V pairs, i.e. width samples per row.
+-      CUDA_MEMCPY2D copy{};
+-      copy.srcMemoryType = CU_MEMORYTYPE_DEVICE;
+-      copy.srcDevice = reinterpret_cast<CUdeviceptr>(frame->data[p]);
+-      copy.srcPitch = static_cast<size_t>(frame->linesize[p]);
+-      copy.dstMemoryType = CU_MEMORYTYPE_ARRAY;
+-      copy.dstArray = array;
+-      copy.WidthInBytes =
+-          static_cast<size_t>(p == 0 ? frame->width : ((frame->width + 1) / 2) * 2) *
+-          bytesPerSample;
+-      copy.Height = static_cast<size_t>(p == 0 ? frame->height : (frame->height + 1) / 2);
+-      ok = CheckCU(cu->cuMemcpy2D(&copy), "cuMemcpy2D");
+-    }
+-
+-    // GL must not sample the textures while they are still mapped.
+-    if (mapped)
+-      ok = CheckCU(cu->cuGraphicsUnmapResources(2, textures.resource, nullptr),
+-                   "cuGraphicsUnmapResources") &&
+-           ok;
+-    if (!ok)
+-    {
+-      SetInteropFailed();
+-      m_interopFailed = true;
+-      return false;
+-    }
++    SetInteropFailed();
++    m_interopFailed = true;
++    return false;
+   }
+ 
++  const AVFrame* frame = buffer->GetFrame();
+   CYuvPlane(&planes)[3] = buf.fields[0];
+ 
+   planes[0].texwidth = frame->width;
+   planes[0].texheight = frame->height;
+-  // Same rounding as the textures allocated in SetupInterop().
++  // Same rounding as the textures.
+   planes[1].texwidth = (frame->width + 1) / 2;
+   planes[1].texheight = (frame->height + 1) / 2;
+   planes[2].texwidth = planes[1].texwidth;
+@@ -283,9 +118,9 @@ bool CRendererNVDECGL::UploadTexture(int index)
+     planes[p].pixpertex_y = 1;
+   }
+ 
+-  planes[0].id = textures.id[0];
+-  planes[1].id = textures.id[1];
+-  planes[2].id = textures.id[1];
++  planes[0].id = textures.GetId(0);
++  planes[1].id = textures.GetId(1);
++  planes[2].id = textures.GetId(1);
+ 
+   buf.loaded = true;
+   CalculateTextureSourceRects(index, 3);
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGL.h b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGL.h
+index 10744859e2..b58e1c8fec 100644
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGL.h
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGL.h
+@@ -8,15 +8,11 @@
+ 
+ #pragma once
+ 
+-#include "cores/VideoPlayer/DVDCodecs/Video/NVDEC.h"
++#include "NVDECTextures.h"
+ #include "cores/VideoPlayer/VideoRenderers/LinuxRendererGL.h"
+ 
+ /*!
+  * \brief GL renderer for NVDEC frames.
+- *
+- * Decoded frames stay in GPU memory. Their planes are copied device-to-device
+- * into GL textures registered with CUDA (CUDA-GL interop), so no frame data
+- * goes through system RAM.
+  */
+ class CRendererNVDECGL : public CLinuxRendererGL
+ {
+@@ -41,20 +37,6 @@ protected:
+   EShaderFormat GetShaderFormat() override { return SHADER_NV12; }
+ 
+ private:
+-  struct CudaTextures
+-  {
+-    GLuint id[2]{};
+-    CUgraphicsResource resource[2]{};
+-    CUcontext context = nullptr;
+-    AVBufferRef* device = nullptr; // keeps the CUDA context alive
+-    int width = 0;
+-    int height = 0;
+-    AVPixelFormat format = AV_PIX_FMT_NONE;
+-  };
+-
+-  bool SetupInterop(CudaTextures& textures, const NVDEC::CVideoBufferNVDEC& buffer);
+-  void ReleaseInterop(CudaTextures& textures);
+-
+-  CudaTextures m_cudaTextures[NUM_BUFFERS];
++  NVDEC::CNVDECTextures m_cudaTextures[NUM_BUFFERS];
+   bool m_interopFailed = false;
+ };
+-- 
+2.55.0
+
+
+From 7c70d9fec1434363953553162f51643ea3956cd9 Mon Sep 17 00:00:00 2001
+From: Marcin <91057909+mskpluk@users.noreply.github.com>
+Date: Mon, 30 Nov 2026 11:25:02 +0000
+Subject: [PATCH 10/10] [VideoPlayer] Add NVDEC GLES renderer
+
+Uses the same CUDA-GL interop as the GL renderer. Registered on Wayland and
+GBM with OpenGL ES.
+---
+ cmake/platform/linux/gbm.cmake                |   3 +-
+ cmake/platform/linux/wayland.cmake            |   3 +-
+ .../VideoPlayer/DVDCodecs/Video/NVDEC.cpp     |  15 +-
+ .../VideoRenderers/HwDecRender/CMakeLists.txt |   4 +
+ .../HwDecRender/RendererNVDECGLES.cpp         | 130 ++++++++++++++++++
+ .../HwDecRender/RendererNVDECGLES.h           |  42 ++++++
+ .../windowing/gbm/WinSystemGbmGLESContext.cpp |  10 ++
+ .../WinSystemWaylandEGLContextGLES.cpp        |  10 ++
+ 8 files changed, 211 insertions(+), 6 deletions(-)
+ create mode 100644 xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGLES.cpp
+ create mode 100644 xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGLES.h
+
+diff --git a/cmake/platform/linux/gbm.cmake b/cmake/platform/linux/gbm.cmake
+index 4a721b2c68..1276a2225b 100644
+--- a/cmake/platform/linux/gbm.cmake
++++ b/cmake/platform/linux/gbm.cmake
+@@ -1,9 +1,8 @@
+ list(APPEND PLATFORM_REQUIRED_DEPS GBM LibDRM>=2.4.95 LibInput Xkbcommon UDEV LibDisplayInfo)
+-list(APPEND PLATFORM_OPTIONAL_DEPS VAAPI)
++list(APPEND PLATFORM_OPTIONAL_DEPS VAAPI NVDEC)
+ 
+ if(APP_RENDER_SYSTEM STREQUAL "gl")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGl EGL)
+-  list(APPEND PLATFORM_OPTIONAL_DEPS NVDEC)
+ elseif(APP_RENDER_SYSTEM STREQUAL "gles")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGLES EGL)
+ endif()
+diff --git a/cmake/platform/linux/wayland.cmake b/cmake/platform/linux/wayland.cmake
+index 3e4faaf016..2b72e93277 100644
+--- a/cmake/platform/linux/wayland.cmake
++++ b/cmake/platform/linux/wayland.cmake
+@@ -1,9 +1,8 @@
+ list(APPEND PLATFORM_REQUIRED_DEPS WaylandProtocols>=1.7 Waylandpp>=0.2.2 LibDRM>=2.4.95 Xkbcommon>=0.4.1)
+-list(APPEND PLATFORM_OPTIONAL_DEPS VAAPI)
++list(APPEND PLATFORM_OPTIONAL_DEPS VAAPI NVDEC)
+ 
+ if(APP_RENDER_SYSTEM STREQUAL "gl")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGl EGL)
+-  list(APPEND PLATFORM_OPTIONAL_DEPS NVDEC)
+ elseif(APP_RENDER_SYSTEM STREQUAL "gles")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGLES EGL)
+ endif()
+diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.cpp b/xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.cpp
+index 20ceb99fb0..b594f52fc6 100644
+--- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.cpp
++++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/NVDEC.cpp
+@@ -112,10 +112,21 @@ std::optional<int> ToDeviceIndex(CUdevice device)
+ 
+ bool IsSupportedSwFormat(AVPixelFormat fmt)
+ {
+-  // Two-plane layouts the GL renderer handles with its NV12 shader.
++  // Two-plane layouts the renderers handle with their NV12 shader.
+   return fmt == AV_PIX_FMT_NV12 || fmt == AV_PIX_FMT_P010 || fmt == AV_PIX_FMT_P016;
+ }
+ 
++//! The 16-bit textures for more than 8 bits are an extension in OpenGL ES.
++bool IsSupportedByRenderer(AVPixelFormat fmt)
++{
++#if defined(HAS_GLES)
++  return fmt == AV_PIX_FMT_NV12 ||
++         CServiceBroker::GetRenderSystem()->IsExtSupported("GL_EXT_texture_norm16");
++#else
++  return true;
++#endif
++}
++
+ CuvidFunctions* GetCuvidFunctions()
+ {
+   static CuvidFunctions* functions = []() -> CuvidFunctions*
+@@ -456,7 +467,7 @@ bool CDecoder::Open(AVCodecContext* avctx, AVCodecContext* mainctx, const enum A
+   }
+ 
+   auto* frames = reinterpret_cast<AVHWFramesContext*>(framesRef->data);
+-  if (!IsSupportedSwFormat(frames->sw_format))
++  if (!IsSupportedSwFormat(frames->sw_format) || !IsSupportedByRenderer(frames->sw_format))
+   {
+     CLog::Log(LOGINFO, "NVDEC: unsupported surface format {}",
+               av_get_pix_fmt_name(frames->sw_format));
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/CMakeLists.txt b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/CMakeLists.txt
+index f946795020..207337cb56 100644
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/CMakeLists.txt
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/CMakeLists.txt
+@@ -27,6 +27,10 @@ if(TARGET ${APP_NAME_LC}::NVDEC)
+     list(APPEND SOURCES RendererNVDECGL.cpp)
+     list(APPEND HEADERS RendererNVDECGL.h)
+   endif()
++  if(TARGET ${APP_NAME_LC}::OpenGLES)
++    list(APPEND SOURCES RendererNVDECGLES.cpp)
++    list(APPEND HEADERS RendererNVDECGLES.h)
++  endif()
+ endif()
+ 
+ if(TARGET ${APP_NAME_LC}::VDPAU)
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGLES.cpp b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGLES.cpp
+new file mode 100644
+index 0000000000..f311bd283d
+--- /dev/null
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGLES.cpp
+@@ -0,0 +1,130 @@
++/*
++ *  Copyright (C) 2026 Team Kodi
++ *  This file is part of Kodi - https://kodi.tv
++ *
++ *  SPDX-License-Identifier: GPL-2.0-or-later
++ *  See LICENSES/README.md for more information.
++ */
++
++#include "RendererNVDECGLES.h"
++
++#include "../RenderFactory.h"
++
++#include <algorithm>
++
++using namespace NVDEC;
++
++CBaseRenderer* CRendererNVDECGLES::Create(CVideoBuffer* buffer)
++{
++  if (dynamic_cast<CVideoBufferNVDEC*>(buffer))
++    return new CRendererNVDECGLES();
++  return nullptr;
++}
++
++void CRendererNVDECGLES::Register()
++{
++  if (GetCudaFunctions())
++    VIDEOPLAYER::CRendererFactory::RegisterRenderer("nvdec", CRendererNVDECGLES::Create);
++}
++
++CRendererNVDECGLES::~CRendererNVDECGLES()
++{
++  // renderer destruction runs on the render thread with the GL context current
++  for (int i = 0; i < NUM_BUFFERS; ++i)
++    DeleteTexture(i);
++}
++
++bool CRendererNVDECGLES::Configure(const VideoPicture& picture, float fps, unsigned int orientation)
++{
++  if (!dynamic_cast<CVideoBufferNVDEC*>(picture.videoBuffer))
++    return false;
++
++  m_interopFailed = false;
++  return CLinuxRendererGLES::Configure(picture, fps, orientation);
++}
++
++bool CRendererNVDECGLES::CreateTexture(int index)
++{
++  CPictureBuffer& buf = m_buffers[index];
++  YuvImage& im = buf.image;
++  CYuvPlane(&planes)[YuvImage::MAX_PLANES] = buf.fields[0];
++
++  DeleteTexture(index);
++
++  im = {};
++  std::ranges::fill(planes, CYuvPlane{});
++  im.height = m_sourceHeight;
++  im.width = m_sourceWidth;
++  im.cshift_x = 1;
++  im.cshift_y = 1;
++
++  // The real textures are created on first upload, once the surface format is known.
++  planes[0].id = 1;
++
++  return true;
++}
++
++void CRendererNVDECGLES::DeleteTexture(int index)
++{
++  ReleaseBuffer(index);
++  m_cudaTextures[index].Release();
++
++  CPictureBuffer& buf = m_buffers[index];
++  buf.loaded = false;
++  buf.fields[FIELD_FULL][0].id = 0;
++  buf.fields[FIELD_FULL][1].id = 0;
++  buf.fields[FIELD_FULL][2].id = 0;
++}
++
++bool CRendererNVDECGLES::UploadTexture(int index)
++{
++  CPictureBuffer& buf = m_buffers[index];
++  auto* buffer = dynamic_cast<CVideoBufferNVDEC*>(buf.videoBuffer);
++  if (!buffer)
++    return false;
++
++  // Render() calls this on every pass, copy each frame only once.
++  if (buf.loaded)
++  {
++    CalculateTextureSourceRects(index, 3);
++    return true;
++  }
++
++  if (m_interopFailed)
++    return false;
++
++  // Same filter UpdateVideoFilter() would have set, it doesn't run again for new textures.
++  const GLint filter = m_scalingMethod == VS_SCALINGMETHOD_NEAREST ? GL_NEAREST : GL_LINEAR;
++  CNVDECTextures& textures = m_cudaTextures[index];
++  if (!textures.Upload(*buffer, filter))
++  {
++    SetInteropFailed();
++    m_interopFailed = true;
++    return false;
++  }
++
++  const AVFrame* frame = buffer->GetFrame();
++  CYuvPlane(&planes)[3] = buf.fields[0];
++
++  planes[0].texwidth = frame->width;
++  planes[0].texheight = frame->height;
++  // Same rounding as the textures.
++  planes[1].texwidth = (frame->width + 1) / 2;
++  planes[1].texheight = (frame->height + 1) / 2;
++  planes[2].texwidth = planes[1].texwidth;
++  planes[2].texheight = planes[1].texheight;
++
++  for (int p = 0; p < 3; ++p)
++  {
++    planes[p].pixpertex_x = 1;
++    planes[p].pixpertex_y = 1;
++  }
++
++  planes[0].id = textures.GetId(0);
++  planes[1].id = textures.GetId(1);
++  planes[2].id = textures.GetId(1);
++
++  buf.loaded = true;
++  CalculateTextureSourceRects(index, 3);
++  return true;
++}
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGLES.h b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGLES.h
+new file mode 100644
+index 0000000000..6979ef3e42
+--- /dev/null
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGLES.h
+@@ -0,0 +1,42 @@
++/*
++ *  Copyright (C) 2026 Team Kodi
++ *  This file is part of Kodi - https://kodi.tv
++ *
++ *  SPDX-License-Identifier: GPL-2.0-or-later
++ *  See LICENSES/README.md for more information.
++ */
++
++#pragma once
++
++#include "NVDECTextures.h"
++#include "cores/VideoPlayer/VideoRenderers/LinuxRendererGLES.h"
++
++/*!
++ * \brief GLES renderer for NVDEC frames.
++ */
++class CRendererNVDECGLES : public CLinuxRendererGLES
++{
++public:
++  CRendererNVDECGLES() = default;
++  ~CRendererNVDECGLES() override;
++
++  static CBaseRenderer* Create(CVideoBuffer* buffer);
++  static void Register();
++
++  bool Configure(const VideoPicture& picture, float fps, unsigned int orientation) override;
++
++protected:
++  bool LoadShadersHook() override { return false; }
++  bool RenderHook(int idx) override { return false; }
++
++  // textures
++  bool UploadTexture(int index) override;
++  void DeleteTexture(int index) override;
++  bool CreateTexture(int index) override;
++
++  EShaderFormat GetShaderFormat() override { return SHADER_NV12_RRG; }
++
++private:
++  NVDEC::CNVDECTextures m_cudaTextures[NUM_BUFFERS];
++  bool m_interopFailed = false;
++};
+diff --git a/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp b/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp
+index ba9c7b2be7..84047b622e 100644
+--- a/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp
++++ b/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp
+@@ -42,6 +42,11 @@ extern "C"
+ 
+ #include <gbm.h>
+ 
++#if defined(HAVE_NVDEC)
++#include "cores/VideoPlayer/DVDCodecs/Video/NVDEC.h"
++#include "cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGLES.h"
++#endif
++
+ using namespace KODI::WINDOWING::GBM;
+ 
+ using namespace std::chrono_literals;
+@@ -91,6 +96,11 @@ bool CWinSystemGbmGLESContext::InitWindowSystem()
+     GBM::VAAPIRegister(m_vaapiProxy.get(), deepColor);
+   }
+ 
++#if defined(HAVE_NVDEC)
++  if (NVDEC::CDecoder::Register(m_eglContext.GetEGLDisplay()))
++    CRendererNVDECGLES::Register();
++#endif
++
+   CRendererDRMPRIMEGLES::Register();
+   CRendererDRMPRIME::Register();
+   CDVDVideoCodecDRMPRIME::Register();
+diff --git a/xbmc/windowing/wayland/WinSystemWaylandEGLContextGLES.cpp b/xbmc/windowing/wayland/WinSystemWaylandEGLContextGLES.cpp
+index f753c92cd4..37e76fb5b1 100644
+--- a/xbmc/windowing/wayland/WinSystemWaylandEGLContextGLES.cpp
++++ b/xbmc/windowing/wayland/WinSystemWaylandEGLContextGLES.cpp
+@@ -24,6 +24,11 @@
+ #include "utils/log.h"
+ #include "windowing/WindowSystemFactory.h"
+ 
++#if defined(HAVE_NVDEC)
++#include "cores/VideoPlayer/DVDCodecs/Video/NVDEC.h"
++#include "cores/VideoPlayer/VideoRenderers/HwDecRender/RendererNVDECGLES.h"
++#endif
++
+ using namespace KODI::WINDOWING::WAYLAND;
+ 
+ void CWinSystemWaylandEGLContextGLES::Register()
+@@ -62,6 +67,11 @@ bool CWinSystemWaylandEGLContextGLES::InitWindowSystem()
+     WAYLAND::VAAPIRegister(m_vaapiProxy.get(), deepColor);
+   }
+ 
++#if defined(HAVE_NVDEC)
++  if (NVDEC::CDecoder::Register(m_eglContext.GetEGLDisplay()))
++    CRendererNVDECGLES::Register();
++#endif
++
+   CBufferObjectFactory::ClearBufferObjects();
+ #if defined(HAVE_LINUX_MEMFD) && defined(HAVE_LINUX_UDMABUF)
+   CUDMABufferObject::Register();
+-- 
+2.55.0
+

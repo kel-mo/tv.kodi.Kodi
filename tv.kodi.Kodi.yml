@@ -138,6 +138,19 @@ modules:
           project-id: 147
           url-template: https://github.com/avahi/avahi/archive/refs/tags/v$version.tar.gz
           stable-only: false
+  - name: nv-codec-headers
+    only-arches:
+      - x86_64
+    buildsystem: simple
+    build-commands:
+      - make PREFIX=/app install
+    cleanup:
+      - /include/ffnvcodec
+      - /lib/pkgconfig/ffnvcodec.pc
+    sources:
+      - type: archive
+        url: https://github.com/FFmpeg/nv-codec-headers/releases/download/n12.1.14.0/nv-codec-headers-12.1.14.0.tar.gz
+        sha512: 2b70becf2896a2bb1d1fe06a7e12245c69c34eb67592bb30fa64784063de0b952f9b066ab74c01aec4caca301fe7a3ecc615eeec919f23f6a5fafeff2ada6c18
   - name: ffmpeg
     config-opts:
       - --enable-shared
@@ -151,8 +164,12 @@ modules:
     build-options:
       arch:
         x86_64:
+          append-path: /usr/lib/sdk/llvm22/bin
           config-opts:
             - --enable-vaapi
+            - --enable-ffnvcodec
+            - --enable-nvdec
+            - --enable-cuda-llvm
         aarch64:
           config-opts:
             - --enable-v4l2_m2m
@@ -815,6 +832,8 @@ modules:
     sources:
       - *kodi-source
       # copy kodi's patches here only if one touches the dev kit; tools/check_kodi_addon_dev.py lists which
+      - type: patch
+        path: patches/kodi-nvdec.patch
       - type: shell
         commands:
           - find /app -type f | LC_ALL=C sort > .app-files
@@ -1008,6 +1027,8 @@ modules:
       - KODI_HOME=$PWD ./kodi-test --gtest_brief=1 --gtest_filter=-TestNetwork.PingHost
     sources:
       - *kodi-source
+      - type: patch
+        path: patches/kodi-nvdec.patch
       - type: patch
         path: patches/kodi.sh.in.patch
       - type: patch
