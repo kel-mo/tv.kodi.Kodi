@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.dolphin",
-            "commit": "85a1ff277b5b64b3d5b2d8d1ef32da3346ed8612"
+            "commit": "19404d762c6353be5ed17533602db1a23447f35a"
         },
         {
             "type": "file",

@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.melonds",
-            "commit": "da41f57109786ca41bc9901c57b2a51d738da1ad"
+            "commit": "2fbaf7124ce3ce4a34ab061aac5caee25fc952e3"
         },
         {
             "type": "file",

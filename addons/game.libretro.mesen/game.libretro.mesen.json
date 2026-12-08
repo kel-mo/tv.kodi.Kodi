@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.mesen",
-            "commit": "2c75b88e7447000262faa028016c7e217008d0a3"
+            "commit": "38e77f6eadf416a1717d161a1228fc63dbcfff59"
         },
         {
             "type": "file",

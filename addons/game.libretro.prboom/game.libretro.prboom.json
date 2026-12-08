@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.prboom",
-            "commit": "cd5be93c1be97c5531d38f935e7474dae3e95d2e"
+            "commit": "320c860d133b59bd45823723bf4ee16c6bb26cce"
         },
         {
             "type": "file",

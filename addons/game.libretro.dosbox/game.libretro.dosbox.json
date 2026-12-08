@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.dosbox",
-            "commit": "02dfb65eec3a010b49beb881f5caca5e5a7571ad"
+            "commit": "ee616c267d231c1b078ddcd2978cef678dfdde50"
         },
         {
             "type": "file",
@@ -47,13 +47,13 @@
                 },
                 {
                     "type": "file",
-                    "url": "https://raw.githubusercontent.com/kodi-game/game.libretro.dosbox/02dfb65eec3a010b49beb881f5caca5e5a7571ad/depends/common/dosbox/0001-Build-the-objects-after-all-bundled-deps.patch",
+                    "url": "https://raw.githubusercontent.com/kodi-game/game.libretro.dosbox/ee616c267d231c1b078ddcd2978cef678dfdde50/depends/common/dosbox/0001-Build-the-objects-after-all-bundled-deps.patch",
                     "sha256": "f94c7c923284994efbd7e99d11fee08eb469f949801073e67cfe2baece1439aa",
                     "dest-filename": "0001-Build-the-objects-after-all-bundled-deps.patch"
                 },
                 {
                     "type": "file",
-                    "url": "https://raw.githubusercontent.com/kodi-game/game.libretro.dosbox/02dfb65eec3a010b49beb881f5caca5e5a7571ad/depends/common/dosbox/0002-Touch-mpg123-s-autotools-files-before-configuring-it.patch",
+                    "url": "https://raw.githubusercontent.com/kodi-game/game.libretro.dosbox/ee616c267d231c1b078ddcd2978cef678dfdde50/depends/common/dosbox/0002-Touch-mpg123-s-autotools-files-before-configuring-it.patch",
                     "sha256": "0474025a0750b060a8ca14d205c609d12bcb10b3ddbd92e0070f7f507ea75a45",
                     "dest-filename": "0002-Touch-mpg123-s-autotools-files-before-configuring-it.patch"
                 },
