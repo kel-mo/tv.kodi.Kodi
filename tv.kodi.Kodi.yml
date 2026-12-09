@@ -1062,6 +1062,8 @@ modules:
         path: patches/kodi-addon-unload-stop-first.patch
       - type: patch
         path: patches/kodi-info-addon-root.patch
+      - type: patch
+        path: patches/kodi-games-audio-not-forced.patch
       - type: file
         path: addon-list.txt
         dest: build/download/
