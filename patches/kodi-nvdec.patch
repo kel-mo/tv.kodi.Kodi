@@ -1,7 +1,7 @@
-From 7856d172110c30e0975f1a865339eba8eda378ab Mon Sep 17 00:00:00 2001
+From 5925e4f2d79f9cad8bcf92719587bd8d21c6405c Mon Sep 17 00:00:00 2001
 From: Marcin <91057909+mskpluk@users.noreply.github.com>
 Date: Sun, 1 Nov 2026 04:53:14 +0000
-Subject: [PATCH 01/10] [cmake] Add FindNVDEC
+Subject: [PATCH 01/12] [cmake] Add FindNVDEC
 
 Finds the ffnvcodec headers, which load CUDA and NVDEC from the NVIDIA
 driver at runtime, so there is no build or link dependency on the CUDA
@@ -86,10 +86,10 @@ index 99884b6b57..5f9706b968 100644
 2.55.0
 
 
-From 48a5082b15d20c3343b076b8f95caa4c7e203286 Mon Sep 17 00:00:00 2001
+From 1b0351a48eaefe60eb0c10dc3057001489bf8d2a Mon Sep 17 00:00:00 2001
 From: Marcin <91057909+mskpluk@users.noreply.github.com>
 Date: Fri, 13 Nov 2026 09:28:51 +0000
-Subject: [PATCH 02/10] [depends] Add nv-codec-headers
+Subject: [PATCH 02/12] [depends] Add nv-codec-headers
 
 ---
  tools/depends/target/Makefile                 |  5 +++--
@@ -165,10 +165,10 @@ index 0000000000..e466ebf324
 2.55.0
 
 
-From 2ab6a8fd4f70f0cda64e93b05167c4074216382f Mon Sep 17 00:00:00 2001
+From 0c5abfd90dcfeccb1deee9d2bb48f8d3464452d2 Mon Sep 17 00:00:00 2001
 From: Marcin <91057909+mskpluk@users.noreply.github.com>
 Date: Sun, 1 Nov 2026 04:53:14 +0000
-Subject: [PATCH 03/10] [VideoPlayer] Add NVDEC hwaccel
+Subject: [PATCH 03/12] [VideoPlayer] Add NVDEC hwaccel
 
 Decodes through the FFmpeg CUDA hwaccel and keeps frames in GPU memory.
 VDPAU needs X11, so NVIDIA GPUs had no hardware decoding on Wayland or
@@ -1015,10 +1015,10 @@ index 9524c12cc3..bb58095144 100644
 2.55.0
 
 
-From e18404b2840188fc7188943af44c865986821ee7 Mon Sep 17 00:00:00 2001
+From 2cd404e4ce03b4b39162d1187643d7e3f39ddef4 Mon Sep 17 00:00:00 2001
 From: Marcin <91057909+mskpluk@users.noreply.github.com>
 Date: Sun, 1 Nov 2026 04:53:14 +0000
-Subject: [PATCH 04/10] [VideoPlayer] Add NVDEC GL renderer
+Subject: [PATCH 04/12] [VideoPlayer] Add NVDEC GL renderer
 
 Copies the decoded planes device-to-device into GL textures registered
 with CUDA (CUDA-GL interop), without a round trip through system memory.
@@ -1415,10 +1415,10 @@ index 0000000000..10744859e2
 2.55.0
 
 
-From 57f459574347e56f4c50d8a12ed812cc45eefd17 Mon Sep 17 00:00:00 2001
+From 1ecfd74d764f7ff51b0786097c532527610ac63a Mon Sep 17 00:00:00 2001
 From: Marcin <91057909+mskpluk@users.noreply.github.com>
 Date: Fri, 13 Nov 2026 23:16:54 +0000
-Subject: [PATCH 05/10] [VideoRenderers] VDPAU: check the buffer type in
+Subject: [PATCH 05/12] [VideoRenderers] VDPAU: check the buffer type in
  ConfigChanged
 
 ---
@@ -1444,10 +1444,10 @@ index 47d973d8a4..715c66b151 100644
 2.55.0
 
 
-From dfa67a13b9298c92c50e71f03a81c4215e4ca16c Mon Sep 17 00:00:00 2001
+From bf245181919db4dd59e5e12d182b275f3a72b811 Mon Sep 17 00:00:00 2001
 From: Marcin <91057909+mskpluk@users.noreply.github.com>
 Date: Sun, 1 Nov 2026 04:53:14 +0000
-Subject: [PATCH 06/10] [windowing] Register NVDEC on X11, Wayland and GBM
+Subject: [PATCH 06/12] [windowing] Register NVDEC on X11, Wayland and GBM
 
 Registers the hwaccel and GL renderer for the GLX path on X11, for Wayland
 EGL and for GBM with OpenGL.
@@ -1557,10 +1557,10 @@ index 5b5fb871b6..19b06fa61d 100644
 2.55.0
 
 
-From c2cb6c3da333f69097df87466c76e2bccae3d977 Mon Sep 17 00:00:00 2001
+From 4b8be365e091f4d837eaee1e06a29fd401cf4a1a Mon Sep 17 00:00:00 2001
 From: Marcin <91057909+mskpluk@users.noreply.github.com>
 Date: Fri, 13 Nov 2026 08:24:09 +0000
-Subject: [PATCH 07/10] [VideoPlayer] NVDEC: use the CUDA device that drives
+Subject: [PATCH 07/12] [VideoPlayer] NVDEC: use the CUDA device that drives
  the display
 
 ---
@@ -1802,10 +1802,10 @@ index 19b06fa61d..07b338bc92 100644
 2.55.0
 
 
-From d73c56440f8dde047cf71580d5c516690618faf8 Mon Sep 17 00:00:00 2001
+From 5b92b318bedca087ae49b61f50a413efa80a7728 Mon Sep 17 00:00:00 2001
 From: Marcin <91057909+mskpluk@users.noreply.github.com>
 Date: Mon, 30 Nov 2026 11:04:33 +0000
-Subject: [PATCH 08/10] [cmake] Add ENABLE_NVDEC_X11
+Subject: [PATCH 08/12] [cmake] Add ENABLE_NVDEC_X11
 
 Allows leaving NVDEC out on X11 in a build that also targets Wayland or GBM.
 ---
@@ -1858,10 +1858,10 @@ index 3544e863a7..17faeb199f 100644
 2.55.0
 
 
-From 5c996aa6137b4eaacd6f18e7f47c7228f1e8aacc Mon Sep 17 00:00:00 2001
+From ce4d37f2c75a42b20e1c6cbc6e42ba36e2d0f17d Mon Sep 17 00:00:00 2001
 From: Marcin <91057909+mskpluk@users.noreply.github.com>
 Date: Mon, 30 Nov 2026 11:25:02 +0000
-Subject: [PATCH 09/10] [VideoRenderers] NVDEC: move the CUDA-GL interop out of
+Subject: [PATCH 09/12] [VideoRenderers] NVDEC: move the CUDA-GL interop out of
  the GL renderer
 
 ---
@@ -2450,10 +2450,10 @@ index 10744859e2..b58e1c8fec 100644
 2.55.0
 
 
-From 7c70d9fec1434363953553162f51643ea3956cd9 Mon Sep 17 00:00:00 2001
+From 633dd4b2d3cbc2c672fc9469957683620cf1d27d Mon Sep 17 00:00:00 2001
 From: Marcin <91057909+mskpluk@users.noreply.github.com>
 Date: Mon, 30 Nov 2026 11:25:02 +0000
-Subject: [PATCH 10/10] [VideoPlayer] Add NVDEC GLES renderer
+Subject: [PATCH 10/12] [VideoPlayer] Add NVDEC GLES renderer
 
 Uses the same CUDA-GL interop as the GL renderer. Registered on Wayland and
 GBM with OpenGL ES.
@@ -2791,6 +2791,67 @@ index f753c92cd4..37e76fb5b1 100644
    CBufferObjectFactory::ClearBufferObjects();
  #if defined(HAVE_LINUX_MEMFD) && defined(HAVE_LINUX_UDMABUF)
    CUDMABufferObject::Register();
+-- 
+2.55.0
+
+
+From 214f3db36cf11bcee1e7d4a70479f26b79a45b03 Mon Sep 17 00:00:00 2001
+From: Marcin <91057909+mskpluk@users.noreply.github.com>
+Date: Tue, 8 Dec 2026 22:51:54 +0000
+Subject: [PATCH 11/12] [cmake] NVDEC: define HAVE_NVDEC_X11 without a value
+
+Binary add-ons get ARCH_DEFINES as one string, and a NAME=value define
+at its start took the rest of the string as its value.
+
+Co-authored-by: kel-mo <2687125+kel-mo@users.noreply.github.com>
+---
+ cmake/platform/linux/x11.cmake | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/cmake/platform/linux/x11.cmake b/cmake/platform/linux/x11.cmake
+index 5455220e07..d594a7f9dd 100644
+--- a/cmake/platform/linux/x11.cmake
++++ b/cmake/platform/linux/x11.cmake
+@@ -8,7 +8,7 @@ if(APP_RENDER_SYSTEM STREQUAL "gl")
+   option(ENABLE_NVDEC_X11 "Enable NVDEC support on X11?" ON)
+   if(ENABLE_NVDEC_X11)
+     list(APPEND PLATFORM_OPTIONAL_DEPS NVDEC)
+-    list(APPEND ARCH_DEFINES -DHAVE_NVDEC_X11=1)
++    list(APPEND ARCH_DEFINES -DHAVE_NVDEC_X11)
+   endif()
+ elseif(APP_RENDER_SYSTEM STREQUAL "gles")
+   list(APPEND PLATFORM_REQUIRED_DEPS OpenGLES)
+-- 
+2.55.0
+
+
+From dd3dc849105de93ebd708b27769d8c468ce64faf Mon Sep 17 00:00:00 2001
+From: Marcin <91057909+mskpluk@users.noreply.github.com>
+Date: Tue, 8 Dec 2026 23:04:27 +0000
+Subject: [PATCH 12/12] [windowing] X11: register NVDEC with EGL too
+
+Kodi stays on EGL on X11 when VAAPI works there, as it does on NVIDIA
+with nvidia-vaapi-driver, and NVDEC was only registered with GLX.
+---
+ xbmc/windowing/X11/WinSystemX11GLContext.cpp | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/xbmc/windowing/X11/WinSystemX11GLContext.cpp b/xbmc/windowing/X11/WinSystemX11GLContext.cpp
+index 17faeb199f..ff2d6beb50 100644
+--- a/xbmc/windowing/X11/WinSystemX11GLContext.cpp
++++ b/xbmc/windowing/X11/WinSystemX11GLContext.cpp
+@@ -316,6 +316,11 @@ bool CWinSystemX11GLContext::RefreshGLContext(bool force)
+     success = m_pGLContext->Refresh(force, m_screen, m_glWindow, m_newGlContext);
+     if (success)
+     {
++#if defined(HAVE_NVDEC) && defined(HAVE_NVDEC_X11)
++      // Kodi stays on EGL when VAAPI works, e.g. with nvidia-vaapi-driver
++      if (NVDEC::CDecoder::Register(static_cast<CGLContextEGL*>(m_pGLContext)->m_eglDisplay))
++        CRendererNVDECGL::Register();
++#endif
+       if (!isNvidia)
+       {
+         m_vaapiProxy.reset(VaapiProxyCreate());
 -- 
 2.55.0
 
