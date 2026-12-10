@@ -1045,11 +1045,7 @@ modules:
       - type: patch
         path: patches/kodi-addon-dialog-stop.patch
       - type: patch
-        path: patches/kodi-swig-action-ne.patch
-      - type: patch
         path: patches/kodi-retroplayer-open-closed.patch
-      - type: patch
-        path: patches/kodi-gles-bob-null-shader.patch
       - type: patch
         path: patches/kodi-gles-bob-full-frame.patch
       - type: patch
