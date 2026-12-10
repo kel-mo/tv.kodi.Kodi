@@ -1,7 +1,8 @@
-From 40256edb90181e03499c6b53b11be5c4598caf37 Mon Sep 17 00:00:00 2001
+From ce1bef0ab4e42afc9b03273c54bc909c2de90ccf Mon Sep 17 00:00:00 2001
 From: Kel Modderman <kelvmod@gmail.com>
 Date: Wed, 9 Dec 2026 14:10:01 +1000
-Subject: [PATCH] [Games] Don't force RetroPlayer for untagged audio files
+Subject: [PATCH] [Games] Only force RetroPlayer for game-tagged items and cue
+ sheets
 
 Since f939fe0460 an untagged file with an extension that a game add-on
 claims is sent to RetroPlayer only. Video files get a video tag before
@@ -11,36 +12,35 @@ played by path or by folder fails with "Failed to play game" or an
 emulator select dialog once that add-on is installed or offered by a
 repository (#30595).
 
-Add RetroPlayer as an extra player for these audio files, as before
-f939fe0460. Nothing changes for game-tagged items, for files that are
-also video, or for cue sheets, which can be game discs.
+Force RetroPlayer only for items with a game tag, and for cue sheets,
+which can be game discs. Other items get it after their other players,
+as before f939fe0460.
 
 Assisted-by: Claude Code:claude-opus-5-5 (effort: xhigh)
+Assisted-by: Claude Code:claude-fable-5-2 (effort: high)
 ---
- xbmc/cores/playercorefactory/PlayerCoreFactory.cpp | 14 ++++++++++++--
- 1 file changed, 12 insertions(+), 2 deletions(-)
+ xbmc/cores/playercorefactory/PlayerCoreFactory.cpp | 12 ++++++++++--
+ 1 file changed, 10 insertions(+), 2 deletions(-)
 
 diff --git a/xbmc/cores/playercorefactory/PlayerCoreFactory.cpp b/xbmc/cores/playercorefactory/PlayerCoreFactory.cpp
-index e7a672ac79..9eb5656dd9 100644
+index e7a672ac79..a74c98f3eb 100644
 --- a/xbmc/cores/playercorefactory/PlayerCoreFactory.cpp
 +++ b/xbmc/cores/playercorefactory/PlayerCoreFactory.cpp
-@@ -189,8 +189,18 @@ void CPlayerCoreFactory::GetPlayers(const CFileItem& item, std::vector<std::stri
+@@ -189,8 +189,16 @@ void CPlayerCoreFactory::GetPlayers(const CFileItem& item, std::vector<std::stri
  
    if (item.IsGame())
    {
 -    CLog::Log(LOGDEBUG, "CPlayerCoreFactory::GetPlayers: forcing retroplayer");
 -    players = {"RetroPlayer"};
-+    // An untagged audio file is music first; a cue sheet may be a game disc
-+    if (!item.HasGameInfoTag() && MUSIC::IsAudio(item) && !VIDEO::IsVideo(item) &&
-+        !MUSIC::IsCUESheet(item))
-+    {
-+      CLog::Log(LOGDEBUG, "CPlayerCoreFactory::GetPlayers: adding retroplayer");
-+      players.emplace_back("RetroPlayer");
-+    }
-+    else
++    if (item.HasGameInfoTag() || MUSIC::IsCUESheet(item))
 +    {
 +      CLog::Log(LOGDEBUG, "CPlayerCoreFactory::GetPlayers: forcing retroplayer");
 +      players = {"RetroPlayer"};
++    }
++    else
++    {
++      CLog::Log(LOGDEBUG, "CPlayerCoreFactory::GetPlayers: adding retroplayer");
++      players.emplace_back("RetroPlayer");
 +    }
    }
  
