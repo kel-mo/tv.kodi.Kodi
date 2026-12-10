@@ -1064,6 +1064,8 @@ modules:
         path: patches/kodi-info-addon-root.patch
       - type: patch
         path: patches/kodi-games-audio-not-forced.patch
+      - type: patch
+        path: patches/kodi-quit-playback-start-wait.patch
       - type: file
         path: addon-list.txt
         dest: build/download/

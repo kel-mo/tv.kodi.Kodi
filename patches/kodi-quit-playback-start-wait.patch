@@ -1,0 +1,33 @@
+From 488d5d2e4e36c60a8c6a73340dd423ad84c4aeb2 Mon Sep 17 00:00:00 2001
+From: Kel Modderman <kelvmod@gmail.com>
+Date: Thu, 10 Dec 2026 18:23:06 +1000
+Subject: [PATCH] [application] Release the playback start wait when quitting
+
+Since 089629a861, Stop() drops the queued GUI_MSG_PLAYBACK_STOPPED, but
+its handler is what sets m_playerEvent. A quit while a video is still
+opening runs inside the GUI_MSG_PLAYBACK_STARTED busy wait for that
+event, so after "Application stopped" the wait never ends and Kodi
+doesn't exit. Set the event once the player is closed.
+
+Assisted-by: Claude Code:claude-opus-5-5 (effort: xhigh)
+Assisted-by: Claude Code:claude-fable-5-2 (effort: high)
+(cherry picked from commit 4cc3bbde7cf95aa6a6e3251fd90a5f9115af3d28)
+---
+ xbmc/application/Application.cpp | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/xbmc/application/Application.cpp b/xbmc/application/Application.cpp
+index 4d27c2a1e1..5b8ee9a7c5 100644
+--- a/xbmc/application/Application.cpp
++++ b/xbmc/application/Application.cpp
+@@ -1845,6 +1845,7 @@ bool CApplication::Stop(int exitCode)
+   CLog::Log(LOGINFO, "Stopping player");
+   const auto appPlayer = GetComponent<CApplicationPlayer>();
+   appPlayer->ClosePlayer();
++  m_playerEvent.Set();
+ 
+   // the stop message is no longer processed, so notify its listeners here
+   static constexpr std::array playbackStopped{GUI_MSG_PLAYBACK_STOPPED, 0};
+-- 
+2.55.0
+
