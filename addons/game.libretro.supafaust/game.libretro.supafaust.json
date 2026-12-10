@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.supafaust",
-            "commit": "9706a1396c91a71f8f4158fd168858c92363c781"
+            "commit": "a0b5aa184bbb5bae45c8f1dace4cd023ff642a45"
         },
         {
             "type": "file",

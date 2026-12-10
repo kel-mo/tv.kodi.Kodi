@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-pvr/pvr.iptvsimple",
-            "commit": "28d631f18a6398642c5d89ed0e7b668d1a7a6a33"
+            "commit": "bad3986ceee638e0fd86b6fd60a3c17f0e735793"
         },
         {
             "type": "patch",
