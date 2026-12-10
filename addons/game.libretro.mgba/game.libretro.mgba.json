@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.mgba",
-            "commit": "6eaa6473280d0393fe1396d32865efb972555512"
+            "commit": "af3202a0caa8522fa2cca17c48f31aab181f2b25"
         },
         {
             "type": "file",

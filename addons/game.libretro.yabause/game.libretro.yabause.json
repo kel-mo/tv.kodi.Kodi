@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.yabause",
-            "commit": "a778ece7b312eb2871dff40049fb810dca2a16dd"
+            "commit": "131c0d9fd17ed866a49c78d9ad8e3d527611eaa1"
         },
         {
             "type": "file",

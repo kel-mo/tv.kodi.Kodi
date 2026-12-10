@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/xbmc/peripheral.joystick",
-            "commit": "d12299384bc81c968e7375ba7ca27fc31770f42f"
+            "commit": "ed5c8bd50b8178fa449282b6a4517ea8902e7daa"
         },
         {
             "type": "file",
