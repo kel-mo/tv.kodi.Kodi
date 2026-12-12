@@ -1064,6 +1064,8 @@ modules:
         path: patches/kodi-quit-playback-start-wait.patch
       - type: patch
         path: patches/kodi-settings-callbacks-unlocked.patch
+      - type: patch
+        path: patches/kodi-settings-compositor-mode.patch
       - type: file
         path: addon-list.txt
         dest: build/download/

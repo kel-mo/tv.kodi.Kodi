@@ -1,0 +1,115 @@
+From 5b75c8ac3f9f28faf8b1b54981401f20e7a67248 Mon Sep 17 00:00:00 2001
+From: David Heitman <8687858+davidheitman@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 16:58:37 -0700
+Subject: [PATCH 1/2] [settings] Do not ask to confirm a mode change the
+ compositor made
+
+When the windowing system changes the display mode, ApplyVideoResolution()
+sends GUI_MSG_WINDOW_RESIZE and the settings window, if it happens to be
+open, writes the new mode into videoscreen.screenmode so the setting
+matches what is on screen. That write goes through
+CDisplaySettings::OnSettingChanging(), which raises the "keep this
+change?" prompt.
+
+Nothing about that is a user choice. The mode is already applied and
+visible, which is exactly what CConfirmedChange is for, so take one
+around the write.
+
+Leaving it unconfirmed does not simply show a spurious dialog. A timeout
+counts as a refusal, which sets m_resolutionChangeAborted and rejects the
+change, the compositor sends the configure again, the flag now suppresses
+the prompt and clears itself, and the next configure prompts once more.
+Resuming from suspend with the settings window open produced seven
+dialogs over 107 seconds before the mode finally stuck.
+
+(cherry picked from commit e304658998402212ca5c171f3dae80ab0c099696)
+---
+ xbmc/settings/windows/GUIWindowSettingsCategory.cpp | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/xbmc/settings/windows/GUIWindowSettingsCategory.cpp b/xbmc/settings/windows/GUIWindowSettingsCategory.cpp
+index 657ad77489..3a56dc3d26 100644
+--- a/xbmc/settings/windows/GUIWindowSettingsCategory.cpp
++++ b/xbmc/settings/windows/GUIWindowSettingsCategory.cpp
+@@ -109,6 +109,10 @@ bool CGUIWindowSettingsCategory::OnMessage(CGUIMessage &message)
+       {
+         if (IsActive() && CDisplaySettings::GetInstance().GetCurrentResolution() != CServiceBroker::GetWinSystem()->GetGfxContext().GetVideoResolution())
+         {
++          // The mode is already applied and on screen, so this only brings the
++          // setting up to date with it. There is nothing for the user to confirm.
++          const CDisplaySettings::CConfirmedChange confirmed;
++
+           CDisplaySettings::GetInstance().SetCurrentResolution(CServiceBroker::GetWinSystem()->GetGfxContext().GetVideoResolution(), true);
+           CreateSettings();
+         }
+-- 
+2.55.0
+
+
+From 8dd9eb06053d2d9d11a0d195652da03cc76b4ea8 Mon Sep 17 00:00:00 2001
+From: David Heitman <8687858+davidheitman@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 18:49:54 -0700
+Subject: [PATCH 2/2] [settings] Confirm the mode change where it is applied,
+ not where it is recorded
+
+Guarding the write in CGUIWindowSettingsCategory was too broad. That
+branch runs on any GUI_MSG_WINDOW_RESIZE where CDisplaySettings and
+CGraphicContext disagree, and four different things send that message.
+
+With videoplayer.adjustrefreshrate set to on-start, leaving fullscreen
+video does not restore the mode, so the two disagree from then on. A
+later skin zoom or "keep GUI shape" change, or a skin reload, would then
+write the video's mode into videoscreen.screenmode with no prompt, and
+it would survive a restart. Kodi's own refresh switch at playback start
+would do the same while a settings window was open.
+
+Take the guard in CGraphicContext::ApplyVideoResolution() instead. Its
+only callers are ApplyModeChange() and ApplyWindowResize(), both driven
+by CAppInboundProtocol from the windowing system, so the mode really is
+already applied and on screen. The playback refresh switch goes through
+SetVideoResolutionInternal() and the skin and settings paths use
+SendThreadMessage(), so none of them pick up a thread-local guard and
+all of them keep today's prompt.
+
+(cherry picked from commit 3add55b2dbaa69b0c6cc96e8972a709082b51bf5)
+---
+ xbmc/settings/windows/GUIWindowSettingsCategory.cpp | 4 ----
+ xbmc/windowing/GraphicContext.cpp                   | 7 +++++++
+ 2 files changed, 7 insertions(+), 4 deletions(-)
+
+diff --git a/xbmc/settings/windows/GUIWindowSettingsCategory.cpp b/xbmc/settings/windows/GUIWindowSettingsCategory.cpp
+index 3a56dc3d26..657ad77489 100644
+--- a/xbmc/settings/windows/GUIWindowSettingsCategory.cpp
++++ b/xbmc/settings/windows/GUIWindowSettingsCategory.cpp
+@@ -109,10 +109,6 @@ bool CGUIWindowSettingsCategory::OnMessage(CGUIMessage &message)
+       {
+         if (IsActive() && CDisplaySettings::GetInstance().GetCurrentResolution() != CServiceBroker::GetWinSystem()->GetGfxContext().GetVideoResolution())
+         {
+-          // The mode is already applied and on screen, so this only brings the
+-          // setting up to date with it. There is nothing for the user to confirm.
+-          const CDisplaySettings::CConfirmedChange confirmed;
+-
+           CDisplaySettings::GetInstance().SetCurrentResolution(CServiceBroker::GetWinSystem()->GetGfxContext().GetVideoResolution(), true);
+           CreateSettings();
+         }
+diff --git a/xbmc/windowing/GraphicContext.cpp b/xbmc/windowing/GraphicContext.cpp
+index 9699a74a4a..a62d0dafba 100644
+--- a/xbmc/windowing/GraphicContext.cpp
++++ b/xbmc/windowing/GraphicContext.cpp
+@@ -557,6 +557,13 @@ void CGraphicContext::ApplyVideoResolution(RESOLUTION res)
+   // update anyone that relies on sizing information
+   RESOLUTION_INFO info_org  = CDisplaySettings::GetInstance().GetResolutionInfo(res);
+   CServiceBroker::GetInputManager().SetMouseResolution(info_org.iWidth, info_org.iHeight, 1, 1);
++
++  // Only the windowing system calls this, and the mode it reports is already
++  // applied and on screen. Anything that writes a setting to match it while the
++  // notification is dispatched is recording that, not asking for a change, so
++  // there is nothing for the user to confirm.
++  const CDisplaySettings::CConfirmedChange confirmed;
++
+   CServiceBroker::GetGUI()->GetWindowManager().SendMessage(GUI_MSG_NOTIFY_ALL, 0, 0, GUI_MSG_WINDOW_RESIZE);
+ }
+ 
+-- 
+2.55.0
+
