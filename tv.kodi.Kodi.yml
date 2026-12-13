@@ -1030,6 +1030,8 @@ modules:
       - type: patch
         path: patches/kodi-nvdec.patch
       - type: patch
+        path: patches/kodi-nvdec-vaapi-step-aside.patch
+      - type: patch
         path: patches/kodi.sh.in.patch
       - type: patch
         path: patches/kodi-gui-subpixel-textures.patch
