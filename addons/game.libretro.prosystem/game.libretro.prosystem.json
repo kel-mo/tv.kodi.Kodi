@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.prosystem",
-            "commit": "b58b3dda5886eeb023c6e2f6bea8920ba3fe5e3a"
+            "commit": "9ddd1c08f1d236e0b06a165560de1ce822edd07d"
         },
         {
             "type": "file",

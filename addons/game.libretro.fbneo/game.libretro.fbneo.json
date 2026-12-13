@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.fbneo",
-            "commit": "4273a357678ff0fd0c2c78662cdbefc3d7401841"
+            "commit": "a3d6f421ada2ee4139de357ece68daeb238c4c66"
         },
         {
             "type": "file",
@@ -42,12 +42,12 @@
             "sources": [
                 {
                     "type": "archive",
-                    "url": "https://github.com/libretro/FBNeo/archive/9c6d05d00476de561ffb50928b9a2fed73142dea.tar.gz",
-                    "sha256": "d3d8df110e05d2d071bed9c4074b7bb1b5904bf158d534b693e1f2a82f00f83d"
+                    "url": "https://github.com/libretro/FBNeo/archive/9ca62cec02f6b9a59213bfb510ab42951c1d27a3.tar.gz",
+                    "sha256": "0ed53d1846a21aa6db9f068b891a67c3aff237e43ac6f3b43b31a05a8f7a528d"
                 },
                 {
                     "type": "file",
-                    "url": "https://raw.githubusercontent.com/kodi-game/game.libretro.fbneo/4273a357678ff0fd0c2c78662cdbefc3d7401841/depends/common/fbneo/0001-Disable-patched-romsets-by-default.patch",
+                    "url": "https://raw.githubusercontent.com/kodi-game/game.libretro.fbneo/a3d6f421ada2ee4139de357ece68daeb238c4c66/depends/common/fbneo/0001-Disable-patched-romsets-by-default.patch",
                     "sha256": "86c06c5d521bf7d0ab29756ab481acd3d211e37e9377d08e7d5db66539b946d6",
                     "dest-filename": "0001-Disable-patched-romsets-by-default.patch"
                 },

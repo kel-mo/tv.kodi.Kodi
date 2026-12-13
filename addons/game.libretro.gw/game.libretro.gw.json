@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.gw",
-            "commit": "6c8a230e6708dc1bb3cd2dce5efc602e6ed849fd"
+            "commit": "3a89e6d36d9342fc5f75f113c5d86fbe4a1a369b"
         },
         {
             "type": "file",

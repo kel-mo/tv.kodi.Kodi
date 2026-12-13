@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.beetle-vb",
-            "commit": "c28a142b85b2692021dad9a35bd16fd2298db903"
+            "commit": "71076841155376edd14f05a9bd7da4b74b84d492"
         },
         {
             "type": "file",
@@ -42,8 +42,8 @@
             "sources": [
                 {
                     "type": "archive",
-                    "url": "https://github.com/libretro/beetle-vb-libretro/archive/d5ae54c8e23b573a3b34e888b2d48a588027e92c.tar.gz",
-                    "sha256": "ccbed557d3f316c9123f81d1ca5357c5f12100bad6aea3326caefca2a1c08189"
+                    "url": "https://github.com/libretro/beetle-vb-libretro/archive/3d8052cfee21bf3987545edc684c37f150155d4f.tar.gz",
+                    "sha256": "8e6aeab637ed74b395e3dbd02b66031dd6f0c00cdacd2cc975b06b50111977d1"
                 }
             ]
         }

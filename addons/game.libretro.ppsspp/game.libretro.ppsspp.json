@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.ppsspp",
-            "commit": "14b5532e1ffb52070fd0685ee8fecff9f092d8ac"
+            "commit": "7bfd127ba7d2c32388e56e302064f77df91931c1"
         },
         {
             "type": "file",
@@ -61,8 +61,8 @@
             "sources": [
                 {
                     "type": "archive",
-                    "url": "https://github.com/hrydgard/ppsspp/archive/9416bbcab0d7a3a9ce3674f250c2b31f72b4ebfa.tar.gz",
-                    "sha256": "09a1c7b7dd9887a76719df12fa880ef8c4e5b8d7a37959c7bd98c4ea4425ff73"
+                    "url": "https://github.com/hrydgard/ppsspp/archive/23b1818eb64b96c93fc5f6f22cdc457fa029dc39.tar.gz",
+                    "sha256": "e11bd9b6046139b4cc1dee7a3ca0c5f0bfbf0364f5a3f77e40c6c941714d55ca"
                 },
                 {
                     "type": "archive",

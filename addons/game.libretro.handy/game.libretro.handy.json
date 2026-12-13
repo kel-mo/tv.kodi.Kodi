@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.handy",
-            "commit": "d6476cc21dfb9585bfa34817f2a463de32f647a3"
+            "commit": "9c090be24316241fe576c0f6fe7ee926f26c9edf"
         },
         {
             "type": "file",

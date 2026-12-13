@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.azahar",
-            "commit": "d69596e7078ce80973bb41efb250004e485925a2"
+            "commit": "ab856b43f10b87845389e701f857d4f70a57011e"
         },
         {
             "type": "patch",
@@ -73,7 +73,7 @@
                 },
                 {
                     "type": "file",
-                    "url": "https://raw.githubusercontent.com/kodi-game/game.libretro.azahar/d69596e7078ce80973bb41efb250004e485925a2/depends/common/azahar/0001-cmake-Install-the-Azahar-libretro-core.patch",
+                    "url": "https://raw.githubusercontent.com/kodi-game/game.libretro.azahar/ab856b43f10b87845389e701f857d4f70a57011e/depends/common/azahar/0001-cmake-Install-the-Azahar-libretro-core.patch",
                     "sha256": "8dd4aca8be2d72bbece1e475b9e9dabdf57cf73ee84e6e4b0ecef8023223c5d2",
                     "dest-filename": "0001-cmake-Install-the-Azahar-libretro-core.patch"
                 },

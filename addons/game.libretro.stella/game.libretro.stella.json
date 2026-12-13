@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.stella",
-            "commit": "e1466a9124f7b38381c69b9855e39032d9dfdf2f"
+            "commit": "5c437b1328e5834862fdff822aa4e5b13427102a"
         },
         {
             "type": "file",

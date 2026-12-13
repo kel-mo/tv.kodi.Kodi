@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.fuse",
-            "commit": "40ecb550ec52f86dd591b07311841f4f12cb7f13"
+            "commit": "3fa2df97aff8bf8f31bf7d0de7172a558eec5c6e"
         },
         {
             "type": "file",
@@ -42,8 +42,8 @@
             "sources": [
                 {
                     "type": "archive",
-                    "url": "https://github.com/libretro/fuse-libretro/archive/e997e2bc32c888348f862f69f2c53babfedf7791.tar.gz",
-                    "sha256": "3b8af49fda13ed29ac6b9b03038a2761e397cc06a004dc499be64d5d3917d4a0"
+                    "url": "https://github.com/libretro/fuse-libretro/archive/17dc5532aa29448a764a922a1b99f57d5e308dde.tar.gz",
+                    "sha256": "c6216c9f31d40001d132b031ccfebab509c89a53293fcfcd4c2fb26da05d03d3"
                 }
             ]
         }
