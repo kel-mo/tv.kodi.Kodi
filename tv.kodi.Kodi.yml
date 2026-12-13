@@ -1070,6 +1070,8 @@ modules:
         path: patches/kodi-gbm-immutable-props.patch
       - type: patch
         path: patches/kodi-drm-plane-test.patch
+      - type: patch
+        path: patches/kodi-test-zip64-size-from-listing.patch
       - type: file
         path: addon-list.txt
         dest: build/download/

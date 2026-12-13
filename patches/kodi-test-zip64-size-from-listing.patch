@@ -1,0 +1,63 @@
+From bca6cfd44b8e8843310e615e65494297a3ca974c Mon Sep 17 00:00:00 2001
+From: Malard <malard@gmail.com>
+Date: Sat, 21 Nov 2026 14:54:33 +0000
+Subject: [PATCH] [test][CZipFile] Check a zip64 member's size from the listing
+
+BigRead64 unpacked a 5 GB member to disk before reading it, because the
+zip reader caches any deflated member over 4 MB to a temporary file. So
+it wrote 5 GB per run, failed on a build agent short of disk space, and
+tested the copy and ordinary file seeking rather than zip64. What zip64
+adds is the 64-bit size in the extra field, which the directory listing
+reads without unpacking anything.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+(cherry picked from commit a64cd5dfc91903eb7814d34078df790d1b52a17e)
+---
+ xbmc/filesystem/test/TestZipFile.cpp | 26 +++++++-------------------
+ 1 file changed, 7 insertions(+), 19 deletions(-)
+
+diff --git a/xbmc/filesystem/test/TestZipFile.cpp b/xbmc/filesystem/test/TestZipFile.cpp
+index 803047c084..6a34483467 100644
+--- a/xbmc/filesystem/test/TestZipFile.cpp
++++ b/xbmc/filesystem/test/TestZipFile.cpp
+@@ -263,30 +263,18 @@ TEST_F(TestZipFile, Read64)
+   file.Close();
+ }
+ 
+-TEST_F(TestZipFile, BigRead64)
++TEST_F(TestZipFile, Zip64MemberSize)
+ {
+   const std::string reffile = XBMC_REF_FILE_PATH("xbmc/filesystem/test/dummy64.zip");
+ 
+-  XFILE::CFile file;
+-  char buf[4]{};
+-  std::string strpathinzip;
+   CFileItemList itemlist;
+-
+-  CURL zipUrl = URIUtils::CreateArchivePath("zip", CURL(reffile), "");
++  const CURL zipUrl = URIUtils::CreateArchivePath("zip", CURL(reffile), "");
+   ASSERT_TRUE(XFILE::CDirectory::GetDirectory(zipUrl, itemlist, "", XFILE::DIR_FLAG_NO_FILE_DIRS));
+-  EXPECT_GT(itemlist.Size(), 0);
+-  EXPECT_FALSE(itemlist[0]->GetPath().empty());
+-  strpathinzip = itemlist[0]->GetPath();
+-  ASSERT_TRUE(file.Open(strpathinzip));
+-  EXPECT_EQ(0, file.GetPosition());
+-  constexpr int64_t fileSize{5ull * 1024 * 1024 * 1024}; // 5 GB
+-  EXPECT_EQ(fileSize, file.GetLength());
+-  EXPECT_EQ(fileSize - 4, file.Seek(-4, SEEK_END)); // File contains "TEST" at the end
+-  EXPECT_EQ(sizeof(buf), static_cast<size_t>(file.Read(buf, sizeof(buf))));
+-  file.Flush();
+-  EXPECT_EQ(fileSize, file.GetPosition());
+-  EXPECT_TRUE(!memcmp("TEST", buf, sizeof(buf) - 1));
+-  file.Close();
++  ASSERT_EQ(1, itemlist.Size());
++
++  // The size is only in the zip64 extra field: the 32-bit field cannot hold 5 GB
++  constexpr int64_t fileSize{5ll * 1024 * 1024 * 1024};
++  EXPECT_EQ(fileSize, itemlist[0]->GetSize());
+ }
+ 
+ TEST_F(TestZipFile, Zip64DirectoryListing)
+-- 
+2.55.0
+
