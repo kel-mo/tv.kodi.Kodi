@@ -1068,6 +1068,10 @@ modules:
         path: patches/kodi-settings-compositor-mode.patch
       - type: patch
         path: patches/kodi-jobqueue-callback-wait.patch
+      - type: patch
+        path: patches/kodi-gbm-immutable-props.patch
+      - type: patch
+        path: patches/kodi-drm-plane-test.patch
       - type: file
         path: addon-list.txt
         dest: build/download/

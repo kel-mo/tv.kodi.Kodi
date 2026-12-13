@@ -1,0 +1,88 @@
+From 1dd745b2460eff8b20f586db57b8693ca20d7a71 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Markus=20H=C3=A4rer?= <markus.haerer@gmx.net>
+Date: Tue, 1 Dec 2026 00:08:46 +0100
+Subject: [PATCH 1/2] CDRMObject: test the immutable flag directly
+
+Immutable is a property flag, not a property type. Since libdrm 2.4.108
+(commit 02ac4a0a), drm_property_type_is() only compares the property
+type, so IsPropertyImmutable() always returned false.
+CDRMPlane::MoveOnTopOf() then never moved a mutable overlay below an
+immutable primary plane, and direct to plane video found no plane on
+amdgpu.
+
+That branch of MoveOnTopOf() now runs, so check that moving the other
+plane down succeeded, like the branch that moves this plane up does.
+---
+ xbmc/windowing/gbm/drm/DRMObject.cpp |  2 +-
+ xbmc/windowing/gbm/drm/DRMPlane.cpp  | 11 +++++++----
+ 2 files changed, 8 insertions(+), 5 deletions(-)
+
+diff --git a/xbmc/windowing/gbm/drm/DRMObject.cpp b/xbmc/windowing/gbm/drm/DRMObject.cpp
+index cd74ac7fd6..6d86b55e4c 100644
+--- a/xbmc/windowing/gbm/drm/DRMObject.cpp
++++ b/xbmc/windowing/gbm/drm/DRMObject.cpp
+@@ -172,7 +172,7 @@ std::optional<bool> CDRMObject::IsPropertyImmutable(std::string_view name) const
+   if (property == m_propsInfo.end())
+     return {};
+ 
+-  return static_cast<bool>(drm_property_type_is(property->get(), DRM_MODE_PROP_IMMUTABLE));
++  return ((*property)->flags & DRM_MODE_PROP_IMMUTABLE) != 0;
+ }
+ 
+ bool CDRMObject::SupportsProperty(std::string_view name)
+diff --git a/xbmc/windowing/gbm/drm/DRMPlane.cpp b/xbmc/windowing/gbm/drm/DRMPlane.cpp
+index b2eb5eb32a..03fca54cb7 100644
+--- a/xbmc/windowing/gbm/drm/DRMPlane.cpp
++++ b/xbmc/windowing/gbm/drm/DRMPlane.cpp
+@@ -184,10 +184,13 @@ bool CDRMPlane::MoveOnTopOf(CDRMPlane* other)
+ 
+   if (!other_zpos_immutable && zpos_immutable && zpos > other_zpos_min)
+   {
+-    other->SetProperty("zpos", other_zpos_min);
+-    CLog::LogF(LOGDEBUG, "moving down plane {}, zpos [{}->{}] under plane {} zpos {}",
+-               other->GetId(), other_zpos, other_zpos_min, GetId(), zpos);
+-    return true;
++    if (other->SetProperty("zpos", other_zpos_min))
++    {
++      CLog::LogF(LOGDEBUG, "moving down plane {}, zpos [{}->{}] under plane {} zpos {}",
++                 other->GetId(), other_zpos, other_zpos_min, GetId(), zpos);
++      return true;
++    }
++    return false;
+   }
+ 
+   if (other_zpos_immutable && !zpos_immutable && zpos_max > other_zpos)
+-- 
+2.55.0
+
+
+From 77c2c9ac4658f1e944920f36455829313dae5682 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Markus=20H=C3=A4rer?= <markus.haerer@gmx.net>
+Date: Thu, 10 Dec 2026 01:26:20 +0100
+Subject: [PATCH 2/2] CDRMObject: log failed property sets
+
+A failed zpos move in CDRMPlane::MoveOnTopOf() otherwise only shows up
+as "Cannot find a Video Plane", which looks like a format mismatch.
+---
+ xbmc/windowing/gbm/drm/DRMObject.cpp | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/xbmc/windowing/gbm/drm/DRMObject.cpp b/xbmc/windowing/gbm/drm/DRMObject.cpp
+index 6d86b55e4c..839ae39cd4 100644
+--- a/xbmc/windowing/gbm/drm/DRMObject.cpp
++++ b/xbmc/windowing/gbm/drm/DRMObject.cpp
+@@ -157,7 +157,11 @@ bool CDRMObject::SetProperty(std::string_view name, uint64_t value)
+   if (property != m_propsInfo.end())
+   {
+     if (drmModeObjectSetProperty(m_fd, m_id, m_type, property->get()->prop_id, value))
++    {
++      CLog::LogF(LOGWARNING, "failed to set {} {} property {} to {}: {}", GetTypeName(), m_id, name,
++                 value, strerror(errno));
+       return false;
++    }
+     return CachePropertyValue(property->get()->prop_id, value);
+   }
+ 
+-- 
+2.55.0
+
