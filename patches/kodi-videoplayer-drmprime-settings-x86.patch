@@ -1,0 +1,84 @@
+From 214b6bddd4ce35331fdf8722efe2cfed3f0dfe62 Mon Sep 17 00:00:00 2001
+From: Kel Modderman <kelvmod@gmail.com>
+Date: Wed, 2 Dec 2026 15:53:28 +1000
+Subject: [PATCH] [VideoPlayer] Hide the DRM PRIME settings on x86 while they
+ are off
+
+DRM PRIME isn't supported on x86, where VAAPI is the hardware decoder.
+With "Allow using DRM PRIME decoder" on, video that VAAPI could decode
+is decoded on the CPU instead.
+
+On x86, show it, "Allow hardware acceleration with DRM PRIME" and
+"PRIME Render Method" only if it is on at start, so it can be turned
+off but not on. It can still be turned on in guisettings.xml.
+
+Assisted-by: Claude
+(cherry picked from commit f03f67b7e0b5d82bad348eed400bedeb4918a8ea)
+---
+ .../DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp            | 8 ++++++--
+ .../VideoRenderers/HwDecRender/RendererDRMPRIME.cpp      | 9 +++++----
+ 2 files changed, 11 insertions(+), 6 deletions(-)
+
+diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
+index f6bb9adfd6..780319fb3d 100644
+--- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
++++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecDRMPRIME.cpp
+@@ -20,6 +20,7 @@
+ #include "threads/SingleLock.h"
+ #include "utils/CPUInfo.h"
+ #include "utils/StringUtils.h"
++#include "utils/SystemInfo.h"
+ #include "utils/log.h"
+ 
+ #if defined(HAVE_GBM)
+@@ -133,7 +134,10 @@ void CDVDVideoCodecDRMPRIME::Register()
+     return;
+   }
+ 
+-  setting->SetVisible(true);
++  // DRM PRIME isn't supported on x86, so it's only offered there to turn it off
++  const bool visible = CSysInfo::GetBuildTargetCpuFamily() != "x86" ||
++                       settings->GetBool(CSettings::SETTING_VIDEOPLAYER_USEPRIMEDECODER);
++  setting->SetVisible(visible);
+ 
+   setting = settings->GetSetting(SETTING_VIDEOPLAYER_USEPRIMEDECODERFORHW);
+   if (!setting)
+@@ -142,7 +146,7 @@ void CDVDVideoCodecDRMPRIME::Register()
+     return;
+   }
+ 
+-  setting->SetVisible(true);
++  setting->SetVisible(visible);
+ 
+   CDVDFactoryCodec::RegisterHWVideoCodec("drm_prime", CDVDVideoCodecDRMPRIME::Create);
+ }
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererDRMPRIME.cpp b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererDRMPRIME.cpp
+index 40556ef057..9b00200c48 100644
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererDRMPRIME.cpp
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererDRMPRIME.cpp
+@@ -19,6 +19,7 @@
+ #include "settings/Settings.h"
+ #include "settings/SettingsComponent.h"
+ #include "settings/lib/Setting.h"
++#include "utils/SystemInfo.h"
+ #include "utils/log.h"
+ #include "windowing/GraphicContext.h"
+ #include "windowing/gbm/WinSystemGbm.h"
+@@ -95,10 +96,10 @@ void CRendererDRMPRIME::Register()
+   CWinSystemGbm* winSystem = dynamic_cast<CWinSystemGbm*>(CServiceBroker::GetWinSystem());
+   if (winSystem && std::dynamic_pointer_cast<CDRMAtomic>(winSystem->GetDrm()))
+   {
+-    CServiceBroker::GetSettingsComponent()
+-        ->GetSettings()
+-        ->GetSetting(CSettings::SETTING_VIDEOPLAYER_USEPRIMERENDERER)
+-        ->SetVisible(true);
++    const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
++    const bool visible = CSysInfo::GetBuildTargetCpuFamily() != "x86" ||
++                         settings->GetBool(CSettings::SETTING_VIDEOPLAYER_USEPRIMEDECODER);
++    settings->GetSetting(CSettings::SETTING_VIDEOPLAYER_USEPRIMERENDERER)->SetVisible(visible);
+     VIDEOPLAYER::CRendererFactory::RegisterRenderer("drm_prime", CRendererDRMPRIME::Create);
+     return;
+   }
+-- 
+2.55.0
+

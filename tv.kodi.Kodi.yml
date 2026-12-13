@@ -1072,6 +1072,8 @@ modules:
         path: patches/kodi-drm-plane-test.patch
       - type: patch
         path: patches/kodi-test-zip64-size-from-listing.patch
+      - type: patch
+        path: patches/kodi-videoplayer-drmprime-settings-x86.patch
       - type: file
         path: addon-list.txt
         dest: build/download/
@@ -1117,16 +1119,6 @@ modules:
         "$FLATPAK_BUILDER_BUILDDIR/_flatpak_build/CMakeCache.txt" | grep -E '_FOUND:|_LIBRARY[A-Z_]*:|_INCLUDE_DIR[A-Z_]*:|_DIR:'
         | LC_ALL=C sort | diff -u /tmp/kodi-addon-dev.found -
       - rm /app/share/kodi/kodi-addon-dev.sha256 /app/share/kodi/kodi-addon-dev.cmakecache
-
-  - name: kodi-appliance
-    only-arches:
-      - x86_64
-    buildsystem: simple
-    build-commands:
-      - install -Dm644 -t /app/share/kodi/system/settings appliance.xml
-    sources:
-      - type: file
-        path: appliance.xml
 
   - name: bdj
     buildsystem: simple
