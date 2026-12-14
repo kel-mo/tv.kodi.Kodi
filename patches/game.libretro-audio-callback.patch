@@ -1,0 +1,61 @@
+From 0511fc4c08d86c7baec2e66676f28f93a223e28e Mon Sep 17 00:00:00 2001
+From: Kel Modderman <kelvmod@gmail.com>
+Date: Tue, 15 Dec 2026 03:52:57 +1000
+Subject: [PATCH] Enable a core's audio callback while its game is loaded
+
+A core that sets an audio callback gives audio only after set_state(true),
+and Kodi already asks for audio once a frame through AudioAvailable(). Both
+calls were left as TODOs, so such a core never gave any: xemu's console then
+stalls on its first screen flip.
+
+Assisted-by: Claude
+---
+ src/client.cpp | 11 ++---------
+ 1 file changed, 2 insertions(+), 9 deletions(-)
+
+diff --git a/src/client.cpp b/src/client.cpp
+index 46ac13b..09ec48f 100644
+--- a/src/client.cpp
++++ b/src/client.cpp
+@@ -73,10 +73,6 @@ CGameLibRetro::CGameLibRetro()
+ 
+ CGameLibRetro::~CGameLibRetro()
+ {
+-  /* TODO
+-  m_clientBridge.AudioEnable(false);
+-  */
+-
+   CInputManager::Get().ClosePorts();
+ 
+   // Drain rc_client callbacks and destroy derived RAM pointers while the core
+@@ -185,11 +181,6 @@ ADDON_STATUS CGameLibRetro::Create()
+       esyslog("CORE: VFS support doesn't match addon.xml: %s", SupportsVFS() ? "true" : "false");
+       throw ADDON_STATUS_PERMANENT_FAILURE;
+     }
+-
+-    /* TODO
+-    // Initialize libretro's extended audio interface
+-    m_clientBridge.AudioEnable(true);
+-    */
+   }
+   catch (const ADDON_STATUS& status)
+   {
+@@ -318,6 +309,7 @@ bool CGameLibRetro::LoadGameInternal(const retro_game_info* gameInfo)
+   if (loaded)
+   {
+     m_contentLoaded = true;
++    m_clientBridge.AudioEnable(true);
+     return true;
+   }
+ 
+@@ -340,6 +332,7 @@ GAME_ERROR CGameLibRetro::UnloadGame()
+   GAME_ERROR error = GAME_ERROR_FAILED;
+ 
+   CCheevos::Get().Deinitialize();
++  m_clientBridge.AudioEnable(false);
+   m_client.retro_unload_game();
+   VulkanBridge().GameUnloaded();
+   m_contentLoaded = false;
+-- 
+2.55.0
+

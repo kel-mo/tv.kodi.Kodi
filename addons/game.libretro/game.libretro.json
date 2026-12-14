@@ -40,6 +40,10 @@
             "path": "../../patches/game.libretro-vulkan-unload-order.patch"
         },
         {
+            "type": "patch",
+            "path": "../../patches/game.libretro-audio-callback.patch"
+        },
+        {
             "type": "file",
             "path": "../../tools/gen-addon-metainfo.sh"
         }
