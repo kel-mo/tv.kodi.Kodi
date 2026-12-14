@@ -1,0 +1,13 @@
+--- a/system/vl.c
++++ b/system/vl.c
+@@ -3013,8 +3013,10 @@
+     ds = init_displaystate();
+     qemu_display_init(ds, &dpy);
+ 
++#ifndef LIBRETRO
+     /* must be after terminal init, SDL library changes signal handlers */
+     os_setup_signal_handling();
++#endif
+ 
+     /* init remote displays */
+ #ifdef CONFIG_VNC

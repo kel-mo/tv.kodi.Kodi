@@ -35,6 +35,7 @@ OPT_IN = (
     "game.libretro.picodrive",
     "game.libretro.scummvm",
     "game.libretro.vecx",
+    "game.libretro.xemu",
 )
 
 

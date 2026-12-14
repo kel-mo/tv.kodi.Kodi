@@ -947,6 +947,7 @@ modules:
   - addons/game.libretro.vbam/game.libretro.vbam.json
   - addons/game.libretro.vecx/game.libretro.vecx.json
   - addons/game.libretro.virtualjaguar/game.libretro.virtualjaguar.json
+  - addons/game.libretro.xemu/game.libretro.xemu.json
   - addons/game.libretro.yabasanshiro/game.libretro.yabasanshiro.json
   - addons/game.libretro.yabause/game.libretro.yabause.json
   - addons/game.shader.presets/game.shader.presets.json
@@ -1606,6 +1607,11 @@ add-extensions:
     bundle: true
     autodelete: true
     no-autodownload: false
+  tv.kodi.Kodi.Addon.game.libretro.xemu:
+    directory: lib/kodi/addons/game.libretro.xemu
+    bundle: true
+    autodelete: true
+    no-autodownload: true
   tv.kodi.Kodi.Addon.game.libretro.yabasanshiro:
     directory: lib/kodi/addons/game.libretro.yabasanshiro
     bundle: true

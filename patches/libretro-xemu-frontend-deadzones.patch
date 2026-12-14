@@ -1,0 +1,74 @@
+--- a/ui/libretro_core_options.h
++++ b/ui/libretro_core_options.h
+@@ -678,48 +678,6 @@
+         },
+         "enabled"
+     },
+-    /* 0% by default (NNshi); a Chihiro driving game that stops at a drive
+-     * board error during its test needs it raised (README) */
+-    {
+-        "xemu_deadzone_p1",
+-        "Analog Dead Zone (Player 1)",
+-        NULL,
+-        "How far player 1's sticks can be pushed before the game sees it, both sticks, on the Xbox and the Chihiro alike; the rest of the travel is scaled up to full.",
+-        NULL,
+-        "controls",
+-        {
+-            { "0",  "0%" },
+-            { "5",  "5%" },
+-            { "10", "10%" },
+-            { "15", "15%" },
+-            { "20", "20%" },
+-            { "25", "25%" },
+-            { "30", "30%" },
+-            { NULL, NULL },
+-        },
+-        "0"
+-    },
+-    /* 0% by default (NNshi); a Chihiro driving game that stops at a drive
+-     * board error during its test needs it raised (README) */
+-    {
+-        "xemu_deadzone_p2",
+-        "Analog Dead Zone (Player 2)",
+-        NULL,
+-        "How far player 2's sticks can be pushed before the game sees it, both sticks, on the Xbox and the Chihiro alike; the rest of the travel is scaled up to full.",
+-        NULL,
+-        "controls",
+-        {
+-            { "0",  "0%" },
+-            { "5",  "5%" },
+-            { "10", "10%" },
+-            { "15", "15%" },
+-            { "20", "20%" },
+-            { "25", "25%" },
+-            { "30", "30%" },
+-            { NULL, NULL },
+-        },
+-        "0"
+-    },
+     /* The Chihiro's options last: their category goes last (RetroArch lists
+      * the categories in the order their first options come) */
+     /* On by default, unlike standalone: a cabinet at home has no coins to
+--- a/ui/libretro.c
++++ b/ui/libretro.c
+@@ -2281,7 +2281,6 @@
+     /* Controls: per player, read by the input and rumble code
+      * (libretro-stubs.c) as they run */
+     {
+-        extern int libretro_deadzone_percent[4];
+         extern bool libretro_rumble_enabled[4];
+         for (unsigned p = 0; p < 2; p++) {
+             char key[32];
+@@ -2291,12 +2290,6 @@
+             if (environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value) {
+                 libretro_rumble_enabled[p] = strcmp(var.value, "disabled") != 0;
+             }
+-            snprintf(key, sizeof(key), "xemu_deadzone_p%u", p + 1);
+-            var.key = key;
+-            var.value = NULL;
+-            if (environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value) {
+-                libretro_deadzone_percent[p] = MIN(MAX(atoi(var.value), 0), 30);
+-            }
+         }
+     }
+ 

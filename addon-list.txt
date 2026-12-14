@@ -91,6 +91,7 @@ game.libretro.uae
 game.libretro.vbam
 game.libretro.vecx
 game.libretro.virtualjaguar
+game.libretro.xemu
 game.libretro.yabasanshiro
 game.libretro.yabause
 game.shader.presets
