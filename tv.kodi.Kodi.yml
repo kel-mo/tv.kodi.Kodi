@@ -1611,7 +1611,7 @@ add-extensions:
     directory: lib/kodi/addons/game.libretro.xemu
     bundle: true
     autodelete: true
-    no-autodownload: true
+    no-autodownload: false
   tv.kodi.Kodi.Addon.game.libretro.yabasanshiro:
     directory: lib/kodi/addons/game.libretro.yabasanshiro
     bundle: true
