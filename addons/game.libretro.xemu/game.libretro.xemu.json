@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kel-mo/game.libretro.xemu",
-            "commit": "ec7ede91ef53a9c765300f3ca8f35ec5c4a053b1"
+            "commit": "6defe3fc315558489fc8942201c433da074df28b"
         },
         {
             "type": "file",
@@ -120,8 +120,8 @@
             "sources": [
                 {
                     "type": "archive",
-                    "url": "https://github.com/WizzardSK/xemu-libretro/archive/1495fccc77c8e0cef8348459270507f67c1fc22c.tar.gz",
-                    "sha256": "3adb392c95f06c49097a78dbdb04cb9d0667388e19e669d6055e61cffb10ef36"
+                    "url": "https://github.com/WizzardSK/xemu-libretro/archive/faefb7d80895381a5f0b9e9f54184db8422c1a7d.tar.gz",
+                    "sha256": "2caf1ec0d2c178605da1aaec4b8c1838311a1624b9f59d9fce136a2dda58a075"
                 },
                 {
                     "type": "patch",
@@ -226,7 +226,7 @@
                     "commands": [
                         "cp -r subprojects/packagefiles/berkeley-softfloat-3/. subprojects/berkeley-softfloat-3/",
                         "cp -r subprojects/packagefiles/berkeley-testfloat-3/. subprojects/berkeley-testfloat-3/",
-                        "echo 1495fccc77c8e0cef8348459270507f67c1fc22c > XEMU_COMMIT"
+                        "echo faefb7d80895381a5f0b9e9f54184db8422c1a7d > XEMU_COMMIT"
                     ]
                 }
             ],
