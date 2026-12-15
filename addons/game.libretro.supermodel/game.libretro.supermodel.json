@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kel-mo/game.libretro.supermodel",
-            "commit": "f24af1ca855862ad2f336c40bd3a0e06dcdf5634"
+            "commit": "1bd8cd62dc95167ea4d51bba0ec0810737b76d94"
         },
         {
             "type": "file",
@@ -42,7 +42,7 @@
             "sources": [
                 {
                     "type": "archive",
-                    "url": "https://github.com/sgiannop/Libretro-Supermodel/archive/9b4aece23e968207b69dd662c0e5b7d2dbce39a9.tar.gz",
+                    "url": "https://github.com/libretro/Libretro-Supermodel/archive/9b4aece23e968207b69dd662c0e5b7d2dbce39a9.tar.gz",
                     "sha256": "adbc98b474dbb917883bef153ae749e0547259f07e4a995fea7c1c0a9ccdb754"
                 },
                 {
