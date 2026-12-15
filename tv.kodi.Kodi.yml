@@ -940,6 +940,7 @@ modules:
   - addons/game.libretro.scummvm/game.libretro.scummvm.json
   - addons/game.libretro.stella/game.libretro.stella.json
   - addons/game.libretro.supafaust/game.libretro.supafaust.json
+  - addons/game.libretro.supermodel/game.libretro.supermodel.json
   - addons/game.libretro.swanstation/game.libretro.swanstation.json
   - addons/game.libretro.tgbdual/game.libretro.tgbdual.json
   - addons/game.libretro.tyrquake/game.libretro.tyrquake.json
@@ -1569,6 +1570,11 @@ add-extensions:
     no-autodownload: false
   tv.kodi.Kodi.Addon.game.libretro.supafaust:
     directory: lib/kodi/addons/game.libretro.supafaust
+    bundle: true
+    autodelete: true
+    no-autodownload: false
+  tv.kodi.Kodi.Addon.game.libretro.supermodel:
+    directory: lib/kodi/addons/game.libretro.supermodel
     bundle: true
     autodelete: true
     no-autodownload: false

@@ -1,0 +1,62 @@
+{
+    "name": "game.libretro.supermodel",
+    "buildsystem": "cmake-ninja",
+    "build-options": {
+        "no-debuginfo": true,
+        "cflags": "-g0",
+        "cxxflags": "-g0"
+    },
+    "config-opts": [
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DPACKAGE_ZIP=ON",
+        "-DCMAKE_INSTALL_PREFIX=/app/lib/kodi/addons",
+        "-DCMAKE_PREFIX_PATH=/app"
+    ],
+    "sources": [
+        {
+            "type": "git",
+            "url": "https://github.com/kel-mo/game.libretro.supermodel",
+            "commit": "f24af1ca855862ad2f336c40bd3a0e06dcdf5634"
+        },
+        {
+            "type": "file",
+            "path": "../../tools/gen-addon-metainfo.sh"
+        }
+    ],
+    "modules": [
+        {
+            "name": "libretro-supermodel",
+            "buildsystem": "simple",
+            "build-options": {
+                "no-debuginfo": true,
+                "cflags": "-g0",
+                "cxxflags": "-g0"
+            },
+            "build-commands": [
+                "make -j$FLATPAK_BUILDER_N_JOBS GLES=1",
+                "install -s -D -m 755 supermodel_libretro.so /app/lib/libretro/supermodel_libretro.so"
+            ],
+            "cleanup": [
+                "/lib/libretro"
+            ],
+            "sources": [
+                {
+                    "type": "archive",
+                    "url": "https://github.com/sgiannop/Libretro-Supermodel/archive/9b4aece23e968207b69dd662c0e5b7d2dbce39a9.tar.gz",
+                    "sha256": "adbc98b474dbb917883bef153ae749e0547259f07e4a995fea7c1c0a9ccdb754"
+                },
+                {
+                    "type": "patch",
+                    "path": "../../patches/libretro-supermodel-unix-version-script.patch"
+                },
+                {
+                    "type": "patch",
+                    "path": "../../patches/libretro-supermodel-unix-gles.patch"
+                }
+            ]
+        }
+    ],
+    "post-install": [
+        "bash $FLATPAK_BUILDER_BUILDDIR/gen-addon-metainfo.sh game.libretro.supermodel"
+    ]
+}

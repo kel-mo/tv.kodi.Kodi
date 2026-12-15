@@ -84,6 +84,7 @@ game.libretro.sameboy
 game.libretro.scummvm
 game.libretro.stella
 game.libretro.supafaust
+game.libretro.supermodel
 game.libretro.swanstation
 game.libretro.tgbdual
 game.libretro.tyrquake
