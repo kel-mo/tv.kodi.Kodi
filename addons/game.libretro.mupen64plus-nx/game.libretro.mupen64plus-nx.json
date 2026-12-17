@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.mupen64plus-nx",
-            "commit": "a662943a13e96f56fcb75a396b5d8525f38ba602"
+            "commit": "96d60af63e28700f5df6728b1e97194b2f6d6a13"
         },
         {
             "type": "file",

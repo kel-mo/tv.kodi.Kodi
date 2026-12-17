@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.quicknes",
-            "commit": "9a82829ae46a0a5fd231c09e40991a602e23e52c"
+            "commit": "e6660da49ef525280a026a59e1226d55b9371c62"
         },
         {
             "type": "file",

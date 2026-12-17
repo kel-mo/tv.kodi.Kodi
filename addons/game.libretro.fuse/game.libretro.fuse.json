@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.fuse",
-            "commit": "3fa2df97aff8bf8f31bf7d0de7172a558eec5c6e"
+            "commit": "8b5fc1c9e984e26fa973b6961720db08aaf24383"
         },
         {
             "type": "file",

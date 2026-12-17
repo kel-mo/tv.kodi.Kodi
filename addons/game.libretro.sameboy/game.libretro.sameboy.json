@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.sameboy",
-            "commit": "90f0eaee2c58240e3ae2994869834bffb2d9cd47"
+            "commit": "01c9bb324bf2d390da0d20745807e989d4cb64bd"
         },
         {
             "type": "file",

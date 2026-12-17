@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.beetle-supergrafx",
-            "commit": "88dc3dc97c712a984a1b53f4b816bcd76216c5aa"
+            "commit": "cb9af5f8fc30d8e7399b4501ca3722c05368a989"
         },
         {
             "type": "file",

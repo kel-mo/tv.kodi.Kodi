@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.mrboom",
-            "commit": "5ae9f4a6a109d0941f40cde603d29782f5eaf63c"
+            "commit": "64c843446895d94c8d5364627d29cf3f6ce93382"
         },
         {
             "type": "file",

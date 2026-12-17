@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.fceumm",
-            "commit": "437f6b75b1809cb4ec55d537249c16f58d144c7a"
+            "commit": "73da49933443535bdd850cb9d38737c805ad1f6d"
         },
         {
             "type": "file",

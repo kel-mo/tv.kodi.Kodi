@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.mame2000",
-            "commit": "c50dfe2b6f9d144afeec2bf8064d1a86aa8f70fc"
+            "commit": "b3ea8c54e82ed704bf6eab69d6408f0e37ddbedb"
         },
         {
             "type": "file",

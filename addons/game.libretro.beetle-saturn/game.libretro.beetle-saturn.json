@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.beetle-saturn",
-            "commit": "7e81c8e7491634ca3cc0ba8a7992686e65b23efd"
+            "commit": "8dfda0b0d7ded83b76d513b720affde786e0e452"
         },
         {
             "type": "file",

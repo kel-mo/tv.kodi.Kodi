@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.o2em",
-            "commit": "bbe89a6923330733c85000e6fea6e69cb6a8fc3d"
+            "commit": "e4b7aa674054e8f2dbd79d4e6534a2616a57d423"
         },
         {
             "type": "file",
