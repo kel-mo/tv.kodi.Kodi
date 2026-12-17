@@ -14,7 +14,7 @@ desktop-file-name-suffix: ' (Beta)'
 x-kodi-source: &kodi-source
   type: git
   url: https://github.com/xbmc/xbmc.git
-  commit: 1ca8866afdedd2784a25258988ac11ff9c1ec79b
+  commit: 48dcb429cfc29fee957a1ea731596217972a2791
   x-checker-data:
     type: git
     tag-pattern: ^(\d+\.\d+(?:\w+)?(?:-\w+)?)$
