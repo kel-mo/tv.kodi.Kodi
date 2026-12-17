@@ -1076,10 +1076,6 @@ modules:
         path: patches/kodi-drm-plane-teardown.patch
       - type: patch
         path: patches/kodi-gbm-opaque-gui-fb.patch
-      - type: patch
-        path: patches/kodi-test-zip64-size-from-listing.patch
-      - type: patch
-        path: patches/kodi-videoplayer-drmprime-settings-x86.patch
       - type: file
         path: addon-list.txt
         dest: build/download/
