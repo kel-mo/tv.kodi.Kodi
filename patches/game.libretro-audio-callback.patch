@@ -1,4 +1,4 @@
-From af1c0aff2572ccfaaade672d57eb7f84232da72c Mon Sep 17 00:00:00 2001
+From 90c0aef6b653df21885e02e37def34090e1f2539 Mon Sep 17 00:00:00 2001
 From: Kel Modderman <kelvmod@gmail.com>
 Date: Tue, 15 Dec 2026 03:52:57 +1000
 Subject: [PATCH] Enable a core's audio callback while its game is loaded
@@ -10,21 +10,27 @@ core never gave any audio. xemu registers one by default, and the
 emulated Xbox stalled after its first frame, leaving a black screen.
 
 Enable the callback once a game or a standalone core has loaded, and
-disable it before the core unloads. A new test, audio_callback, checks
-both.
+disable it before the core unloads. A callback registered during a load
+is forgotten when that game unloads or fails to load, so the next game
+doesn't get it enabled. One registered before any game, as EasyRPG
+does, is kept. Two new tests, audio_callback and
+audio_callback_at_start, check this.
 
 Assisted-by: Claude Code:claude-opus-5-5 (effort: xhigh)
 Assisted-by: Claude Code:claude-fable-5-2 (effort: high)
 ---
- src/client.cpp          | 14 ++------------
- tests/CMakeLists.txt    |  2 +-
- tests/ReloadCore.cpp    | 26 +++++++++++++++++++++++++-
- tests/ReloadCoreState.h |  4 ++++
- tests/TestReload.cpp    | 24 ++++++++++++++++++++++++
- 5 files changed, 56 insertions(+), 14 deletions(-)
+ src/client.cpp                       | 16 +++------
+ src/libretro/ClientBridge.cpp        | 18 ++++++++++
+ src/libretro/ClientBridge.h          |  7 ++--
+ src/libretro/LibretroEnvironment.cpp |  6 ++--
+ tests/CMakeLists.txt                 |  3 +-
+ tests/ReloadCore.cpp                 | 32 ++++++++++++++++-
+ tests/ReloadCoreState.h              |  6 ++++
+ tests/TestReload.cpp                 | 51 ++++++++++++++++++++++++++++
+ 8 files changed, 121 insertions(+), 18 deletions(-)
 
 diff --git a/src/client.cpp b/src/client.cpp
-index 46ac13b..07cee94 100644
+index 46ac13b..ba1adc7 100644
 --- a/src/client.cpp
 +++ b/src/client.cpp
 @@ -73,10 +73,6 @@ CGameLibRetro::CGameLibRetro()
@@ -50,7 +56,15 @@ index 46ac13b..07cee94 100644
    }
    catch (const ADDON_STATUS& status)
    {
-@@ -318,6 +309,7 @@ bool CGameLibRetro::LoadGameInternal(const retro_game_info* gameInfo)
+@@ -312,12 +303,15 @@ bool CGameLibRetro::LoadGameInternal(const retro_game_info* gameInfo)
+   bool loaded;
+   {
+     CMissingFileWatcher::Scope watch(m_missingFiles, environment.GetSystemDirectory());
++    m_clientBridge.SetLoadingGame(true);
+     loaded = m_client.retro_load_game(gameInfo);
++    m_clientBridge.SetLoadingGame(false);
+   }
+ 
    if (loaded)
    {
      m_contentLoaded = true;
@@ -58,7 +72,7 @@ index 46ac13b..07cee94 100644
      return true;
    }
  
-@@ -340,6 +332,7 @@ GAME_ERROR CGameLibRetro::UnloadGame()
+@@ -340,6 +334,7 @@ GAME_ERROR CGameLibRetro::UnloadGame()
    GAME_ERROR error = GAME_ERROR_FAILED;
  
    CCheevos::Get().Deinitialize();
@@ -66,7 +80,7 @@ index 46ac13b..07cee94 100644
    m_client.retro_unload_game();
    VulkanBridge().GameUnloaded();
    m_contentLoaded = false;
-@@ -511,9 +504,6 @@ GAME_ERROR CGameLibRetro::HwContextDestroy()
+@@ -511,9 +506,6 @@ GAME_ERROR CGameLibRetro::HwContextDestroy()
   *
   * This extended interface is not recommended for use with emulators which
   * have highly synchronous audio.
@@ -76,24 +90,146 @@ index 46ac13b..07cee94 100644
   */
  GAME_ERROR CGameLibRetro::AudioAvailable()
  {
+diff --git a/src/libretro/ClientBridge.cpp b/src/libretro/ClientBridge.cpp
+index 16a7ebd..6f17721 100644
+--- a/src/libretro/ClientBridge.cpp
++++ b/src/libretro/ClientBridge.cpp
+@@ -90,6 +90,24 @@ void CClientBridge::ResetHardwareRendering()
+   m_hwContextReset = false;
+ }
+ 
++void CClientBridge::SetAudioCallback(AudioAvailableCallback callback, AudioEnableCallback setState)
++{
++  m_retro_audio_callback = callback;
++  m_retro_audio_set_state_callback = setState;
++  m_gameAudioCallback = m_loadingGame;
++}
++
++void CClientBridge::ResetGameAudioCallback()
++{
++  // One registered outside a load, like EasyRPG's, stays for the next game
++  if (!m_gameAudioCallback)
++    return;
++
++  m_retro_audio_callback = nullptr;
++  m_retro_audio_set_state_callback = nullptr;
++  m_gameAudioCallback = false;
++}
++
+ GAME_ERROR CClientBridge::AudioEnable(bool enabled)
+ {
+   if (!m_retro_audio_set_state_callback)
+diff --git a/src/libretro/ClientBridge.h b/src/libretro/ClientBridge.h
+index a7254c8..e4a0c7d 100644
+--- a/src/libretro/ClientBridge.h
++++ b/src/libretro/ClientBridge.h
+@@ -35,6 +35,7 @@ namespace LIBRETRO
+     GAME_ERROR HwContextReset(void);
+     GAME_ERROR HwContextDestroy(void);
+     void ResetHardwareRendering();
++    void ResetGameAudioCallback();
+     GAME_ERROR AudioEnable(bool enabled);
+     GAME_ERROR AudioAvailable(void);
+     GAME_ERROR FrameTime(int64_t);
+@@ -60,8 +61,8 @@ namespace LIBRETRO
+     void SetKeyboardEvent(KeyboardEventCallback callback)       { m_retro_keyboard_event = callback; }
+     void SetHwContextReset(HwContextResetCallback callback)     { m_retro_hw_context_reset = callback; }
+     void SetHwContextDestroy(HwContextDestroyCallback callback) { m_retro_hw_context_destroy = callback; }
+-    void SetAudioEnable(AudioEnableCallback callback)           { m_retro_audio_set_state_callback = callback; }
+-    void SetAudioAvailable(AudioAvailableCallback callback)     { m_retro_audio_callback = callback; }
++    void SetAudioCallback(AudioAvailableCallback callback, AudioEnableCallback setState);
++    void SetLoadingGame(bool loading)                           { m_loadingGame = loading; }
+     void SetFrameTime(FrameTimeCallback callback)               { m_retro_frame_time_callback = callback; }
+     void SetSetEjectState(retro_set_eject_state_t callback)         { m_retro_set_eject_state = callback; }
+     void SetGetEjectState(retro_get_eject_state_t callback)         { m_retro_get_eject_state = callback; }
+@@ -84,6 +85,8 @@ namespace LIBRETRO
+     bool m_hwContextReset{false};
+     AudioEnableCallback      m_retro_audio_set_state_callback;
+     AudioAvailableCallback   m_retro_audio_callback;
++    bool m_loadingGame{false};
++    bool m_gameAudioCallback{false};
+     FrameTimeCallback        m_retro_frame_time_callback;
+     retro_set_eject_state_t     m_retro_set_eject_state;
+     retro_get_eject_state_t     m_retro_get_eject_state;
+diff --git a/src/libretro/LibretroEnvironment.cpp b/src/libretro/LibretroEnvironment.cpp
+index deda457..7ec8da5 100644
+--- a/src/libretro/LibretroEnvironment.cpp
++++ b/src/libretro/LibretroEnvironment.cpp
+@@ -149,7 +149,10 @@ void CLibretroEnvironment::CloseStreams()
+   m_videoStream.Deinitialize();
+   m_audioStream.Deinitialize();
+   if (m_clientBridge)
++  {
+     m_clientBridge->ResetHardwareRendering();
++    m_clientBridge->ResetGameAudioCallback();
++  }
+   if (m_addon)
+     m_addon->EnableHardwareRendering({});
+ }
+@@ -491,8 +494,7 @@ bool CLibretroEnvironment::EnvironmentCallback(unsigned int cmd, void *data)
+       if (typedData)
+       {
+         // Store callbacks from libretro client
+-        m_clientBridge->SetAudioAvailable(typedData->callback);
+-        m_clientBridge->SetAudioEnable(typedData->set_state);
++        m_clientBridge->SetAudioCallback(typedData->callback, typedData->set_state);
+       }
+       break;
+     }
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 71d646f..d5c707d 100644
+index 71d646f..2875381 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -89,7 +89,7 @@ int main() { KodiToAddonFuncTable_Game functions{}; return functions.RunFrameSpe
+@@ -89,7 +89,8 @@ int main() { KodiToAddonFuncTable_Game functions{}; return functions.RunFrameSpe
                     failed_load_memory_retry memory_map_reload memory_map_runtime_replace
                     memory_map_failed_load settings_core_switch settings_file video_core_switch
                     crop_overscan core_name core_name_older_kodi hardcore_unnamed_core
 -                   audio_core_thread shared_system_directory shared_system_root
-+                   audio_core_thread audio_callback shared_system_directory shared_system_root
++                   audio_core_thread audio_callback audio_callback_at_start
++                   shared_system_directory shared_system_root
                     shared_system_drive_root vfs_v5 reset_keeps_game_info shared_system_files
                     own_system_files no_system_files ${speculative_scenarios})
      add_test(NAME ${scenario}
 diff --git a/tests/ReloadCore.cpp b/tests/ReloadCore.cpp
-index 674ab78..a3dc941 100644
+index 674ab78..a2e018f 100644
 --- a/tests/ReloadCore.cpp
 +++ b/tests/ReloadCore.cpp
-@@ -170,7 +170,8 @@ void retro_run()
+@@ -31,6 +31,24 @@ const retro_game_info* keptInfo = nullptr;
+ retro_game_info keptCopy{};
+ // Every game's data the core was told persists
+ std::vector<std::pair<const uint8_t*, size_t>> persistentData;
++// Like xemu, which only writes audio when asked, and only once it's enabled
++retro_audio_callback audioCallback{
++    []
++    {
++      static const int16_t samples[] = {100, -100, 200, -200};
++      if (state.audioEnabled)
++        audio(samples, 2);
++    },
++    [](bool enabled)
++    {
++      state.audioEnabled = enabled;
++      if (!enabled)
++      {
++        ++state.audioDisables;
++        if (!loaded)
++          ++state.audioDisablesAfterUnload;
++      }
++    }};
+ 
+ void PublishMemoryMap(bool invalid = false)
+ {
+@@ -55,6 +73,9 @@ bool test_core_environment(unsigned command, void* data) { return environment(co
+ void retro_set_environment(retro_environment_t callback)
+ {
+   environment = callback;
++  // Like EasyRPG, which registers it before any game
++  if (state.audioCallbackAtStart)
++    environment(RETRO_ENVIRONMENT_SET_AUDIO_CALLBACK, &audioCallback);
+   if (state.contentOverride)
+   {
+     // Upper case and listed twice: case doesn't matter, and the first listing counts
+@@ -170,7 +191,8 @@ void retro_run()
      static const uint16_t pixels[] = {0x7c00, 0x03e0, 0x001f, 0x7fff};
      static const int16_t samples[] = {100, -100, 200, -200};
      video(pixels, 2, 2, 2 * sizeof(uint16_t));
@@ -103,45 +239,32 @@ index 674ab78..a3dc941 100644
    }
  }
  size_t retro_serialize_size()
-@@ -273,6 +274,29 @@ bool retro_load_game(const retro_game_info* info)
+@@ -273,6 +295,14 @@ bool retro_load_game(const retro_game_info* info)
        state.hardware = false;
      return false;
    }
 +  if (state.audioCallback)
 +  {
-+    // Like xemu, which only writes audio when asked, and only once it's enabled
-+    retro_audio_callback callback{
-+        []
-+        {
-+          static const int16_t samples[] = {100, -100, 200, -200};
-+          if (state.audioEnabled)
-+            audio(samples, 2);
-+        },
-+        [](bool enabled)
-+        {
-+          state.audioEnabled = enabled;
-+          if (!enabled)
-+          {
-+            ++state.audioDisables;
-+            if (!loaded)
-+              ++state.audioDisablesAfterUnload;
-+          }
-+        }};
-+    if (!environment(RETRO_ENVIRONMENT_SET_AUDIO_CALLBACK, &callback))
++    if (!environment(RETRO_ENVIRONMENT_SET_AUDIO_CALLBACK, &audioCallback))
++      return false;
++    // Like xemu, which can still fail after registering it
++    if (state.failAfterAudioCallback)
 +      return false;
 +  }
    if (state.audioThread)
    {
      // Like LRPS2, deliver audio from the core's own thread, which keeps running
 diff --git a/tests/ReloadCoreState.h b/tests/ReloadCoreState.h
-index c73012e..ec8bee3 100644
+index c73012e..5130f27 100644
 --- a/tests/ReloadCoreState.h
 +++ b/tests/ReloadCoreState.h
-@@ -52,6 +52,10 @@ struct ReloadCoreState
+@@ -52,6 +52,12 @@ struct ReloadCoreState
    unsigned unloads{};
    bool deinitializedWithContent{};
    bool audioThread{};
 +  bool audioCallback{};
++  bool audioCallbackAtStart{};
++  bool failAfterAudioCallback{};
 +  bool audioEnabled{};
 +  unsigned audioDisables{};
 +  unsigned audioDisablesAfterUnload{};
@@ -149,26 +272,28 @@ index c73012e..ec8bee3 100644
    bool resetFoundGameInfo{};
    bool shutdownOnRun{};
 diff --git a/tests/TestReload.cpp b/tests/TestReload.cpp
-index 220d806..44e56a4 100644
+index 220d806..96a2303 100644
 --- a/tests/TestReload.cpp
 +++ b/tests/TestReload.cpp
-@@ -449,6 +449,7 @@ int main(int argc, char** argv)
+@@ -449,6 +449,8 @@ int main(int argc, char** argv)
    const bool olderKodi = std::strcmp(scenario, "core_name_older_kodi") == 0;
    const bool testUnnamedHardcore = std::strcmp(scenario, "hardcore_unnamed_core") == 0;
    const bool testAudioThread = std::strcmp(scenario, "audio_core_thread") == 0;
 +  const bool testAudioCallback = std::strcmp(scenario, "audio_callback") == 0;
++  const bool testAudioCallbackAtStart = std::strcmp(scenario, "audio_callback_at_start") == 0;
    const bool testVfs = std::strcmp(scenario, "vfs_v5") == 0;
    const bool testKeptGameInfo = std::strcmp(scenario, "reset_keeps_game_info") == 0;
    const bool testShutdown = std::strcmp(scenario, "speculative_shutdown") == 0;
-@@ -476,6 +477,7 @@ int main(int argc, char** argv)
+@@ -476,6 +478,8 @@ int main(int argc, char** argv)
    core.growGeometry = testGrowth;
    geometryGrowth = testGrowth;
    core.audioThread = testAudioThread;
 +  core.audioCallback = testAudioCallback;
++  core.audioCallbackAtStart = testAudioCallbackAtStart;
    slowAudioClose = testAudioThread;
    void* library = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
    if (!library)
-@@ -1588,6 +1590,28 @@ int main(int argc, char** argv)
+@@ -1588,6 +1592,53 @@ int main(int argc, char** argv)
      }
      std::puts("PASS: audio from a core's own thread stays out of a closing stream");
    }
@@ -190,8 +315,33 @@ index 220d806..44e56a4 100644
 +      Require(!core.audioEnabled && core.audioDisables == cycle + 1,
 +              "the core's audio callback wasn't disabled when the game unloaded");
 +    }
++    core.failAfterAudioCallback = true;
++    Require(gameFunctions.LoadGame(&game, "reload.test") == GAME_ERROR_FAILED,
++            "the failing load succeeded");
++    core.failAfterAudioCallback = false;
++    // A core that registers the callback for one game only, like xemu with Audio Thread off
++    core.audioCallback = false;
++    Require(gameFunctions.LoadGame(&game, "reload.test") == GAME_ERROR_NO_ERROR,
++            "load without an audio callback failed");
++    Require(!core.audioEnabled, "an earlier load's audio callback was enabled");
++    Require(gameFunctions.AudioAvailable(&game) == GAME_ERROR_NOT_IMPLEMENTED,
++            "an earlier load's audio callback was kept");
++    Require(gameFunctions.UnloadGame(&game) == GAME_ERROR_NO_ERROR, "unloading failed");
 +    Require(core.audioDisablesAfterUnload == 0,
 +            "the core's audio callback was disabled after the core unloaded the game");
++    std::printf("PASS: %s\n", scenario);
++  }
++  else if (testAudioCallbackAtStart)
++  {
++    for (unsigned cycle = 0; cycle < 2; ++cycle)
++    {
++      Require(gameFunctions.LoadGame(&game, "reload.test") == GAME_ERROR_NO_ERROR,
++              "audio callback load failed");
++      Require(core.audioEnabled, "the audio callback registered before any game wasn't enabled");
++      Require(gameFunctions.AudioAvailable(&game) == GAME_ERROR_NO_ERROR,
++              "the audio callback registered before any game was dropped");
++      Require(gameFunctions.UnloadGame(&game) == GAME_ERROR_NO_ERROR, "unloading failed");
++    }
 +    std::printf("PASS: %s\n", scenario);
 +  }
  #if defined(HAVE_GAME_RUNAHEAD_API)
