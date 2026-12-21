@@ -1049,12 +1049,6 @@ modules:
       - type: patch
         path: patches/kodi-gles-bob-full-frame.patch
       - type: patch
-        path: patches/kodi-retroplayer-game-display-mode.patch
-      - type: patch
-        path: patches/kodi-filelist-assign-atomic.patch
-      - type: patch
-        path: patches/kodi-addon-unload-stop-first.patch
-      - type: patch
         path: patches/kodi-info-addon-root.patch
       - type: patch
         path: patches/kodi-games-audio-not-forced.patch
@@ -1065,17 +1059,7 @@ modules:
       - type: patch
         path: patches/kodi-gbm-immutable-props.patch
       - type: patch
-        path: patches/kodi-drm-plane-test.patch
-      - type: patch
-        path: patches/kodi-drm-plane-teardown.patch
-      - type: patch
-        path: patches/kodi-gbm-opaque-gui-fb.patch
-      - type: patch
-        path: patches/kodi-progressbg-skin-reload.patch
-      - type: patch
         path: patches/kodi-skin-migration-deadlock.patch
-      - type: patch
-        path: patches/kodi-skin-update-addon-window.patch
       - type: file
         path: addon-list.txt
         dest: build/download/
