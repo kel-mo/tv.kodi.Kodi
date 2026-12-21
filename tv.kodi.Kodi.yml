@@ -1076,6 +1076,8 @@ modules:
         path: patches/kodi-drm-plane-teardown.patch
       - type: patch
         path: patches/kodi-gbm-opaque-gui-fb.patch
+      - type: patch
+        path: patches/kodi-progressbg-skin-reload.patch
       - type: file
         path: addon-list.txt
         dest: build/download/
