@@ -1,0 +1,155 @@
+From 29f184403c9b299d98727203c3685d48480f56e8 Mon Sep 17 00:00:00 2001
+From: Stephan Sundermann <stephansundermann@gmail.com>
+Date: Mon, 21 Dec 2026 07:57:07 +0100
+Subject: [PATCH] [addons][skin] Fix deadlock during add-on migration
+
+During startup the main thread waits for add-on migration to finish.
+If a skin is updated, its post-install hook sends a synchronous LoadSkin
+message back to the waiting thread.
+
+Leave the initial skin load to the main thread after migration. Keep
+reloading the active skin when it is updated at runtime.
+
+Backport: the test is in a new TestSkin.cpp with its own GUI stub, as
+Piers has neither that file nor guilib/test/TestGUIStubs.h.
+
+(cherry picked from commit 926ec57c7172b217c8c637ddffa87aaf89de2849)
+---
+ xbmc/addons/Skin.cpp            |  4 ++
+ xbmc/addons/test/CMakeLists.txt |  1 +
+ xbmc/addons/test/TestSkin.cpp   | 96 +++++++++++++++++++++++++++++++++
+ 3 files changed, 101 insertions(+)
+ create mode 100644 xbmc/addons/test/TestSkin.cpp
+
+diff --git a/xbmc/addons/Skin.cpp b/xbmc/addons/Skin.cpp
+index 418b09c9f4..e6034ee65e 100644
+--- a/xbmc/addons/Skin.cpp
++++ b/xbmc/addons/Skin.cpp
+@@ -439,6 +439,10 @@ void CSkinInfo::OnPostInstall(bool update, bool modal)
+ {
+   if (CServiceBroker::GetGUI()->GetSkinInfo() == nullptr)
+   {
++    // During migration the main thread is waiting for us and will load the configured skin itself.
++    if (!CServiceBroker::IsServiceManagerUp())
++      return;
++
+     CServiceBroker::GetAppMessenger()->SendMsg(TMSG_EXECUTE_BUILT_IN, -1, -1, nullptr,
+                                                fmt::format("LoadSkin({})", ID()));
+     return;
+diff --git a/xbmc/addons/test/CMakeLists.txt b/xbmc/addons/test/CMakeLists.txt
+index 06d0d621b3..aed8b28ca6 100644
+--- a/xbmc/addons/test/CMakeLists.txt
++++ b/xbmc/addons/test/CMakeLists.txt
+@@ -2,6 +2,7 @@ set(SOURCES TestAddonBuilder.cpp
+             TestAddonDatabase.cpp
+             TestAddonInfoBuilder.cpp
+             TestAddonVersion.cpp
++            TestSkin.cpp
+             TestVFSEntry.cpp)
+ 
+ core_add_test_library(addons_test)
+diff --git a/xbmc/addons/test/TestSkin.cpp b/xbmc/addons/test/TestSkin.cpp
+new file mode 100644
+index 0000000000..a6af199515
+--- /dev/null
++++ b/xbmc/addons/test/TestSkin.cpp
+@@ -0,0 +1,96 @@
++/*
++ *  Copyright (C) 2026 Team Kodi
++ *  This file is part of Kodi - https://kodi.tv
++ *
++ *  SPDX-License-Identifier: GPL-2.0-or-later
++ *  See LICENSES/README.md for more information.
++ */
++
++#include "ServiceBroker.h"
++#include "ServiceManager.h"
++#include "addons/Repository.h"
++#include "addons/Skin.h"
++#include "addons/addoninfo/AddonInfoBuilder.h"
++#include "application/Application.h"
++#include "guilib/GUIComponent.h"
++#include "messaging/ApplicationMessenger.h"
++#include "messaging/IMessageTarget.h"
++#include "messaging/ThreadMessage.h"
++#include "utils/XBMCTinyXML2.h"
++
++#include <memory>
++#include <string>
++#include <thread>
++#include <vector>
++
++#include <gtest/gtest.h>
++
++using namespace ADDON;
++using namespace KODI::MESSAGING;
++
++namespace
++{
++//! \brief A GUI with no skin loaded
++class CTestGUIComponent : public CGUIComponent
++{
++public:
++  CTestGUIComponent() : CGUIComponent(false) { CServiceBroker::RegisterGUI(this); }
++};
++
++AddonInfoPtr SkinWithAspect(const std::string& aspect)
++{
++  const std::string xml{R"xml(
++<addon id="skin.test" name="Test" version="1.0.0" provider-name="Team Kodi">
++  <extension point="xbmc.gui.skin">
++    <res width="1920" height="1080" aspect=")xml" +
++                        aspect + R"xml(" default="true" folder="xml" />
++  </extension>
++</addon>
++)xml"};
++
++  CXBMCTinyXML2 doc;
++  EXPECT_TRUE(doc.Parse(xml));
++  return CAddonInfoBuilder::Generate(doc.RootElement(), RepositoryDirInfo{});
++}
++} // namespace
++
++TEST(TestSkin, PostInstallLoadsSkinOnlyAfterStartup)
++{
++  class CRecordingTarget : public IMessageTarget
++  {
++  public:
++    int GetMessageMask() override { return TMSG_MASK_APPLICATION; }
++    void OnApplicationMessage(ThreadMessage* msg) override
++    {
++      if (msg->dwMessage == TMSG_EXECUTE_BUILT_IN)
++        m_commands.push_back(msg->strParam);
++    }
++
++    std::vector<std::string> m_commands;
++  } target;
++
++  const auto previousMessenger = CServiceBroker::GetAppMessenger();
++  auto* previousGUI = CServiceBroker::GetGUI();
++  auto& initLevel = g_application.m_ServiceManager->init_level;
++  const int previousLevel = initLevel;
++  auto messenger = std::make_shared<CApplicationMessenger>();
++  messenger->RegisterReceiver(&target);
++  messenger->SetGUIThread(std::this_thread::get_id());
++  CServiceBroker::RegisterAppMessenger(messenger);
++  {
++    CTestGUIComponent gui;
++    CSkinInfo skin{SkinWithAspect("16:9")};
++
++    initLevel = 2; // Add-on migration, before the first skin load.
++    skin.OnPostInstall(true, false);
++    messenger->ProcessMessages();
++    EXPECT_EQ(target.m_commands, std::vector<std::string>{});
++
++    initLevel = 3; // The active skin was unloaded for an update.
++    skin.OnPostInstall(true, false);
++    initLevel = previousLevel;
++  }
++  CServiceBroker::RegisterGUI(previousGUI);
++  CServiceBroker::RegisterAppMessenger(previousMessenger);
++  EXPECT_EQ(target.m_commands, std::vector<std::string>{"LoadSkin(skin.test)"});
++}
+-- 
+2.55.0
+
