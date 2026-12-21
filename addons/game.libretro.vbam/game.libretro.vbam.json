@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.vbam",
-            "commit": "a801b27bcf240f2acd43c67f8b2c8ae707908d6e"
+            "commit": "eeb3edd10cb780f18edf636dc7f30a3fe9e3e8b9"
         },
         {
             "type": "file",

@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.gambatte",
-            "commit": "f4447ac3d628c486e81c92530bf4f83949184afc"
+            "commit": "e9abe29c7e37a299cc599b0e9fe6e21cdb368f44"
         },
         {
             "type": "file",

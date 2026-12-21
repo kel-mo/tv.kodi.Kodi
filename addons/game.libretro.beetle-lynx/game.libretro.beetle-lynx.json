@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.beetle-lynx",
-            "commit": "c51fe1ed93fdedd3aa94b423003fb03de0f7dbd6"
+            "commit": "3a47c9ef4f9d8ac1381867ab5f686fd16c52aa6f"
         },
         {
             "type": "file",

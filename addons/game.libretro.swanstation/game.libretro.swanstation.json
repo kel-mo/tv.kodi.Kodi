@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.swanstation",
-            "commit": "47a0a9b1badebf9b86f59707ceebb3c009977fd8"
+            "commit": "6d37ab116970dacab58dbb8bdad8396526752535"
         },
         {
             "type": "file",

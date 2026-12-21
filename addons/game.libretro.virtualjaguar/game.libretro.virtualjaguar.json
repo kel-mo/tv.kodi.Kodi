@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.virtualjaguar",
-            "commit": "2edf9583480cb4e354e06e8e351758520abe26ea"
+            "commit": "c47212bce52a8cf27b654cd3d205be915b097cb8"
         },
         {
             "type": "file",

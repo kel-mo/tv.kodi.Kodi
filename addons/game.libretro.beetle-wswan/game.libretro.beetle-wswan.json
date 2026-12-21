@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.beetle-wswan",
-            "commit": "94acd16faf1792cf56a9108a4c41a8e0f41e8d05"
+            "commit": "d395a8d9512ae8754c147ec73cf44ffec6fe23ec"
         },
         {
             "type": "file",

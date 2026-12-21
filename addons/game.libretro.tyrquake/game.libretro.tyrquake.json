@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.tyrquake",
-            "commit": "61edd6c70ed35eac6564702dc9847e516c6888c9"
+            "commit": "d9bcdc19f121fcb16a21f2be51262eaf66289bec"
         },
         {
             "type": "file",

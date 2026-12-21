@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.beetle-vb",
-            "commit": "9ce749e55262322046dcc4046d91f69f715736d5"
+            "commit": "0d56165ce45fd883ece6cede1dc20ecc5ecfa7a7"
         },
         {
             "type": "file",

@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.dosbox-pure",
-            "commit": "10547aa77c48e1829b4ed183b7ad97d9564da062"
+            "commit": "6f22681c1ff3e75c03a6712bd8bc12c19c6112b7"
         },
         {
             "type": "file",
@@ -47,13 +47,13 @@
                 },
                 {
                     "type": "file",
-                    "url": "https://raw.githubusercontent.com/kodi-game/game.libretro.dosbox-pure/10547aa77c48e1829b4ed183b7ad97d9564da062/depends/common/dosbox-pure/0001-Shut-down-the-core-on-explicit-top-shell-EXIT.patch",
+                    "url": "https://raw.githubusercontent.com/kodi-game/game.libretro.dosbox-pure/6f22681c1ff3e75c03a6712bd8bc12c19c6112b7/depends/common/dosbox-pure/0001-Shut-down-the-core-on-explicit-top-shell-EXIT.patch",
                     "sha256": "fbcb3ed7d0e3972d8ba236da15ad0a2e06f38f1810ca79f5da229a56578410bd",
                     "dest-filename": "0001-Shut-down-the-core-on-explicit-top-shell-EXIT.patch"
                 },
                 {
                     "type": "file",
-                    "url": "https://raw.githubusercontent.com/kodi-game/game.libretro.dosbox-pure/10547aa77c48e1829b4ed183b7ad97d9564da062/depends/common/dosbox-pure/0003-Fix-core-reload-buffers-and-empty-disc-restoration.patch",
+                    "url": "https://raw.githubusercontent.com/kodi-game/game.libretro.dosbox-pure/6f22681c1ff3e75c03a6712bd8bc12c19c6112b7/depends/common/dosbox-pure/0003-Fix-core-reload-buffers-and-empty-disc-restoration.patch",
                     "sha256": "ed39323c6e96fd588cb473ed7e4db6220cada66953b9fdf3a9fd0a15189a0bc1",
                     "dest-filename": "0003-Fix-core-reload-buffers-and-empty-disc-restoration.patch"
                 },

@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.beetle-pcfx",
-            "commit": "751894c7dab742457491513f9d2713e1ab2154a5"
+            "commit": "e3fe81540d6464f03245fb75c92740d69d522b27"
         },
         {
             "type": "file",
