@@ -1047,8 +1047,6 @@ modules:
       - type: patch
         path: patches/kodi-retroplayer-audio-realtime.patch
       - type: patch
-        path: patches/kodi-addon-dialog-stop.patch
-      - type: patch
         path: patches/kodi-gles-bob-full-frame.patch
       - type: patch
         path: patches/kodi-retroplayer-game-display-mode.patch
@@ -1062,10 +1060,6 @@ modules:
         path: patches/kodi-games-audio-not-forced.patch
       - type: patch
         path: patches/kodi-quit-playback-start-wait.patch
-      - type: patch
-        path: patches/kodi-settings-callbacks-unlocked.patch
-      - type: patch
-        path: patches/kodi-settings-compositor-mode.patch
       - type: patch
         path: patches/kodi-jobqueue-callback-wait.patch
       - type: patch
