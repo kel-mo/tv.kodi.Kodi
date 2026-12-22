@@ -1053,8 +1053,6 @@ modules:
       - type: patch
         path: patches/kodi-games-audio-not-forced.patch
       - type: patch
-        path: patches/kodi-quit-playback-start-wait.patch
-      - type: patch
         path: patches/kodi-jobqueue-callback-wait.patch
       - type: patch
         path: patches/kodi-gbm-immutable-props.patch
