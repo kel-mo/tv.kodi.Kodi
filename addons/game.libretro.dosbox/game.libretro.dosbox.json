@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.dosbox",
-            "commit": "3fd7051a56ddc705c5a79ae596b333d1901438e2"
+            "commit": "3da14056a367779ad500f3a55f06e050f7d6dc97"
         },
         {
             "type": "file",

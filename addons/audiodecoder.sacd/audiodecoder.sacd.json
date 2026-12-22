@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/xbmc/audiodecoder.sacd",
-            "commit": "8690e0dfa3299bb49e39987643779e47bcbcfe08"
+            "commit": "ade422abfa2ef264a79741352bd60354cb6f5f36"
         },
         {
             "type": "file",
