@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.pcsx-rearmed",
-            "commit": "905a9adf72a4a0d71e742e1df17dc678b28cd948"
+            "commit": "553f41e883f8545cf682ebf4edf838e71b45be8f"
         },
         {
             "type": "file",

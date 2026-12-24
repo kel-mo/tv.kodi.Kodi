@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.genplus",
-            "commit": "7857e70364b179058cf266e70988d3af0004cbca"
+            "commit": "ef4dc4c748cf097ee282a2cfa88093605fd39ef3"
         },
         {
             "type": "file",

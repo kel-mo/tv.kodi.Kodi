@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.gearsystem",
-            "commit": "ca716ce642c5f902835f24b57c0a445af5430703"
+            "commit": "94276a0cf1093aee2ed7a4ee9685dd3ea0c2d4be"
         },
         {
             "type": "file",
