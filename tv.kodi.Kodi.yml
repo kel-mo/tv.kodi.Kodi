@@ -7,23 +7,26 @@ sdk-extensions:
 command: kodi
 rename-icon: kodi
 rename-desktop-file: kodi.desktop
-desktop-file-name-suffix: ' (Beta)'
+desktop-file-name-suffix: ' (Master)'
 
 # Kodi's commit and build options, for the kodi-addon-dev and kodi modules
 x-kodi-source: &kodi-source
   type: git
   url: https://github.com/xbmc/xbmc.git
-  commit: 661f936f2cb12f463f0a5af29d358bf4344ed108
+  commit: 62e93e678d5eaf5bb8d41b4435272c795813fcdc
   x-checker-data:
-    type: git
-    tag-pattern: ^(\d+\.\d+(?:\w+)?(?:-\w+)?)$
-    versions:
-      '>': 22.0rc2-Piers
+    type: json
+    url: https://api.github.com/repos/xbmc/xbmc/commits/master
+    commit-query: .sha
+    version-query: .sha[0:10]
+    timestamp-query: .commit.committer.date
 x-kodi-config-opts: &kodi-config-opts
   - -DAPP_PACKAGE=tv.kodi.Kodi
   - -DADDONS_CONFIGURE_AT_STARTUP=OFF
   - -DVERBOSE=1
   - -DENABLE_TESTING=ON
+  # a fresh build dir gets a new precompiled header, which ccache never hits
+  - -DENABLE_PCH=OFF
   - -DENABLE_AIRTUNES=OFF
   - -DENABLE_ALSA=ON
   - -DENABLE_AVAHI=ON
@@ -50,9 +53,9 @@ x-kodi-config-opts: &kodi-config-opts
   - -DAPP_RENDER_SYSTEM=gles
   - -DCROSSGUID_URL=/app/tarballs/crossguid.tar.gz
   - -DLIBDVDCSS_URL=/app/tarballs/libdvdcss.tar.xz
-  - -DLIBDVDCSS_HASH=SHA512=edd8b00af2621d1b8fb7eac818e9e7a763aabb1b2868d2fc56836b8a22d6d6bc1855b027125557263a6607c86e5d32214b86ab4e22ecb6ca51964abd22574ea0
+  - -DLIBDVDCSS_HASH=SHA512=2576b7bf212ecf26b4ab3cef943df2a4a2e23478c977f305e3da2d1b11541b5192c29fd8f62bf2222db7d11825e88eb836821bc2bb344a0c08fa24593d19c740
   - -DLIBDVDREAD_URL=/app/tarballs/libdvdread.tar.xz
-  - -DLIBDVDREAD_HASH=SHA512=03e7376327ba211fcc51ee4e4705b1cc7649c613a96e186eb62821b57a11a519c46720e33cf3351cd95fa02db200e40d3b1b9f7e4fe5a3003853fc40c5f511f0
+  - -DLIBDVDREAD_HASH=SHA512=4516788708698dbce07181627a228a67daccaaee27d706aa5478dafb02a4e520fbb89c8f8a028f8a135d162eb96ffb36169134c3da75c709be7a2bcb7477d34b
   - -DLIBDVDNAV_URL=/app/tarballs/libdvdnav.tar.xz
   - -DLIBDVDNAV_HASH=SHA512=4df6336050f3b79ca2edafac28dd0383b950272ba6d8ebe6e43a85eddc737ce740d72a3fc1fa03c26fc5f285125e3672a022555a5399259386b2036c467a47f3
   - -DTARBALL_DIR=/app/tarballs
@@ -370,8 +373,6 @@ modules:
           type: anitya
           project-id: 21468
           url-template: https://github.com/Pulse-Eight/libcec/archive/libcec-$version.tar.gz
-      - type: patch
-        path: patches/libcec-client-stop-wake.patch
   - name: libdisplay-info
     buildsystem: meson
     config-opts:
@@ -664,8 +665,6 @@ modules:
           # bound by _verified in xbmc/interfaces/swig/fix-swig-3535.cmake
           versions:
             <=: 4.5.1
-      - type: patch
-        path: patches/swig-4.5.1-release-type-reference.patch
   - name: tinyxml
     cleanup:
       - /bin
@@ -979,14 +978,12 @@ modules:
     run-tests: true
     test-rule: kodi-test
     test-commands:
-      # PingHost needs ICMP, which the build sandbox lacks
-      - KODI_HOME=$PWD ./kodi-test --gtest_brief=1 --gtest_filter=-TestNetwork.PingHost
+      # IcmpPing needs ICMP, which the build sandbox lacks
+      - KODI_HOME=$PWD ./kodi-test --gtest_brief=1 --gtest_filter=-TestNetwork.IcmpPing
     sources:
       - *kodi-source
       - type: patch
         path: patches/kodi.sh.in.patch
-      - type: patch
-        path: patches/kodi-retroplayer-audio-realtime.patch
       - type: file
         path: addon-list.txt
         dest: build/download/
@@ -1002,13 +999,13 @@ modules:
         dest: build/download/
         dest-filename: crossguid.tar.gz
       - type: file
-        url: https://download.videolan.org/pub/videolan/libdvdcss/1.5.0/libdvdcss-1.5.0.tar.xz
-        sha512: edd8b00af2621d1b8fb7eac818e9e7a763aabb1b2868d2fc56836b8a22d6d6bc1855b027125557263a6607c86e5d32214b86ab4e22ecb6ca51964abd22574ea0
+        url: https://download.videolan.org/pub/videolan/libdvdcss/1.6.0/libdvdcss-1.6.0.tar.xz
+        sha512: 2576b7bf212ecf26b4ab3cef943df2a4a2e23478c977f305e3da2d1b11541b5192c29fd8f62bf2222db7d11825e88eb836821bc2bb344a0c08fa24593d19c740
         dest: build/download/
         dest-filename: libdvdcss.tar.xz
       - type: file
-        url: https://download.videolan.org/pub/videolan/libdvdread/7.0.1/libdvdread-7.0.1.tar.xz
-        sha512: 03e7376327ba211fcc51ee4e4705b1cc7649c613a96e186eb62821b57a11a519c46720e33cf3351cd95fa02db200e40d3b1b9f7e4fe5a3003853fc40c5f511f0
+        url: https://download.videolan.org/pub/videolan/libdvdread/7.1.1/libdvdread-7.1.1.tar.xz
+        sha512: 4516788708698dbce07181627a228a67daccaaee27d706aa5478dafb02a4e520fbb89c8f8a028f8a135d162eb96ffb36169134c3da75c709be7a2bcb7477d34b
         dest: build/download/
         dest-filename: libdvdread.tar.xz
       - type: file

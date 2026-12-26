@@ -22,7 +22,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 addon_repo_base = "https://github.com/xbmc/repo-binary-addons"
-addon_repo_branch = "Piers"
+addon_repo_branch = "Q"
 addon_repo_dir = "binary_addons_repo_tmp"
 addon_repo_remote = "binary_addons_repo"
 

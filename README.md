@@ -34,6 +34,12 @@ make install
 make run
 ```
 
+The `xbmc-master` branch tracks Kodi master and is never pushed to Flathub. It
+carries no patches that are waiting to go upstream, and `make build-dev` there
+builds Kodi with inputstream.adaptive only. `make update-sources` moves its
+Kodi source to the newest commit on master, and it installs as the
+`xbmc-master` Flatpak branch, beside `stable` and `beta`.
+
 `make uninstall` removes the local install and remote again; the app data in
 `~/.var/app` is shared with any Flathub install of Kodi and is left alone.
 Builder output is appended to `build.log`. When rerunning after fixing a
