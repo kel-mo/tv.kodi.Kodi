@@ -19,36 +19,37 @@ before.
 
 Assisted-By: Claude
 ---
- xbmc/GUILargeTextureManager.cpp            | 43 ++++++++++++++++------
- xbmc/GUILargeTextureManager.h              | 12 +++++-
- xbmc/guilib/GUIControlFactory.cpp          |  2 +
- xbmc/guilib/GUIImage.dox                   |  2 +
- xbmc/guilib/GUITexture.cpp                 |  4 +-
+ xbmc/GUILargeTextureManager.cpp            | 43 +++++++++++++++++++++---------
+ xbmc/GUILargeTextureManager.h              | 12 ++++++++-
+ xbmc/guilib/GUIControlFactory.cpp          |  2 ++
+ xbmc/guilib/GUIImage.dox                   |  2 ++
+ xbmc/guilib/GUITexture.cpp                 |  4 +--
  xbmc/guilib/GUITexture.h                   |  1 +
- xbmc/guilib/test/TestGUIControlFactory.cpp | 22 +++++++++++
- 7 files changed, 71 insertions(+), 15 deletions(-)
+ xbmc/guilib/test/TestGUIControlFactory.cpp | 22 +++++++++++++++
+ xbmc/test/TestGUILargeTextureManager.cpp   |  4 +--
+ 8 files changed, 73 insertions(+), 17 deletions(-)
 
 diff --git a/xbmc/GUILargeTextureManager.cpp b/xbmc/GUILargeTextureManager.cpp
-index 0960d122dd..3371de0968 100644
+index 27ca223a1e..e2e8e12cc3 100644
 --- a/xbmc/GUILargeTextureManager.cpp
 +++ b/xbmc/GUILargeTextureManager.cpp
-@@ -71,12 +71,14 @@ CImageLoader::CImageLoader(const std::string& path,
+@@ -75,6 +75,7 @@ CImageLoader::CImageLoader(const std::string& path,
                             unsigned int targetWidth,
                             unsigned int targetHeight,
                             CAspectRatio::AspectRatio aspectRatio,
 +                           bool mipmap,
-                            const bool useCache)
+                            const bool useCache,
+                            std::shared_ptr<const std::atomic<bool>> videoWanted)
    : m_path(path),
-     m_texture(nullptr),
+@@ -82,6 +83,7 @@ CImageLoader::CImageLoader(const std::string& path,
      m_targetWidth(targetWidth),
      m_targetHeight(targetHeight),
--    m_aspectRatio(aspectRatio)
-+    m_aspectRatio(aspectRatio),
-+    m_mipmap(mipmap)
+     m_aspectRatio(aspectRatio),
++    m_mipmap(mipmap),
+     m_videoWanted(std::move(videoWanted))
  {
    m_use_cache = useCache;
- 
-@@ -121,6 +123,9 @@ bool CImageLoader::DoWork()
+@@ -134,6 +136,9 @@ bool CImageLoader::DoWork()
        if (needsChecking)
          CServiceBroker::GetTextureCache()->BackgroundCacheImage(texturePath);
  
@@ -58,7 +59,7 @@ index 0960d122dd..3371de0968 100644
        if (CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_guiAsyncTextureUpload)
          m_texture->LoadToGPUAsync();
  
-@@ -141,6 +146,9 @@ bool CImageLoader::DoWork()
+@@ -160,6 +165,9 @@ bool CImageLoader::DoWork()
    if (!m_texture)
      return false;
  
@@ -68,7 +69,7 @@ index 0960d122dd..3371de0968 100644
    if (CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_guiAsyncTextureUpload)
      m_texture->LoadToGPUAsync();
  
-@@ -150,11 +158,13 @@ bool CImageLoader::DoWork()
+@@ -169,11 +177,13 @@ bool CImageLoader::DoWork()
  CGUILargeTextureManager::CLargeTexture::CLargeTexture(const std::string& path,
                                                        unsigned int targetWidth,
                                                        unsigned int targetHeight,
@@ -84,7 +85,7 @@ index 0960d122dd..3371de0968 100644
  {
    m_refCount = 1;
    m_timeToDelete = 0;
-@@ -233,6 +243,7 @@ bool CGUILargeTextureManager::GetImage(const std::string& path,
+@@ -252,6 +262,7 @@ bool CGUILargeTextureManager::GetImage(const std::string& path,
                                         unsigned int width,
                                         unsigned int height,
                                         CAspectRatio::AspectRatio aspectRatio,
@@ -92,7 +93,7 @@ index 0960d122dd..3371de0968 100644
                                         bool firstRequest,
                                         const bool useCache)
  {
-@@ -243,7 +254,8 @@ bool CGUILargeTextureManager::GetImage(const std::string& path,
+@@ -262,7 +273,8 @@ bool CGUILargeTextureManager::GetImage(const std::string& path,
    {
      CLargeTexture *image = *it;
      if (image->GetPath() == path && image->GetTargetWidth() == width &&
@@ -102,7 +103,7 @@ index 0960d122dd..3371de0968 100644
      {
        if (firstRequest)
          image->AddRef();
-@@ -262,7 +274,8 @@ bool CGUILargeTextureManager::GetImage(const std::string& path,
+@@ -281,7 +293,8 @@ bool CGUILargeTextureManager::GetImage(const std::string& path,
                                      return image->GetPath() == path &&
                                             image->GetTargetWidth() == width &&
                                             image->GetTargetHeight() == height &&
@@ -112,7 +113,7 @@ index 0960d122dd..3371de0968 100644
                                    });
    if (!queued && aspectRatio != CAspectRatio::CENTER)
    {
-@@ -270,13 +283,14 @@ bool CGUILargeTextureManager::GetImage(const std::string& path,
+@@ -289,13 +302,14 @@ bool CGUILargeTextureManager::GetImage(const std::string& path,
      for (const CLargeTexture* image : m_allocated)
      {
        if (image->GetPath() == path && image->GetAspectRatio() != CAspectRatio::CENTER &&
@@ -128,7 +129,7 @@ index 0960d122dd..3371de0968 100644
        image->ShareTexture(best->GetTexture());
        m_allocated.push_back(image);
        texture = image->GetTexture();
-@@ -284,7 +298,7 @@ bool CGUILargeTextureManager::GetImage(const std::string& path,
+@@ -303,7 +317,7 @@ bool CGUILargeTextureManager::GetImage(const std::string& path,
      }
    }
  
@@ -137,7 +138,7 @@ index 0960d122dd..3371de0968 100644
    return true;
  }
  
-@@ -315,6 +329,7 @@ void CGUILargeTextureManager::ReleaseImage(const std::string& path,
+@@ -334,6 +348,7 @@ void CGUILargeTextureManager::ReleaseImage(const std::string& path,
                                             unsigned int width,
                                             unsigned int height,
                                             CAspectRatio::AspectRatio aspectRatio,
@@ -145,7 +146,7 @@ index 0960d122dd..3371de0968 100644
                                             bool immediately)
  {
    NormalizeRequest(width, height, aspectRatio);
-@@ -324,7 +339,8 @@ void CGUILargeTextureManager::ReleaseImage(const std::string& path,
+@@ -343,7 +358,8 @@ void CGUILargeTextureManager::ReleaseImage(const std::string& path,
    {
      CLargeTexture *image = *it;
      if (image->GetPath() == path && image->GetTargetWidth() == width &&
@@ -155,16 +156,16 @@ index 0960d122dd..3371de0968 100644
      {
        if (image->DecrRef(immediately) && immediately)
          m_allocated.erase(it);
-@@ -337,7 +353,7 @@ void CGUILargeTextureManager::ReleaseImage(const std::string& path,
+@@ -356,7 +372,7 @@ void CGUILargeTextureManager::ReleaseImage(const std::string& path,
      CLargeTexture *image = it->second;
      if (image->GetPath() == path && image->GetTargetWidth() == width &&
          image->GetTargetHeight() == height && image->GetAspectRatio() == aspectRatio &&
 -        image->DecrRef(true))
 +        image->GetMipmap() == mipmap && image->DecrRef(true))
      {
-       // cancel this job
-       CServiceBroker::GetJobManager()->CancelJob(id);
-@@ -352,6 +368,7 @@ void CGUILargeTextureManager::QueueImage(const std::string& path,
+       // cancel this job, but a video decode has to be seen to end: it can't be stopped once it has
+       // started, and the next one waits for it
+@@ -375,6 +391,7 @@ void CGUILargeTextureManager::QueueImage(const std::string& path,
                                           unsigned int width,
                                           unsigned int height,
                                           CAspectRatio::AspectRatio aspectRatio,
@@ -172,7 +173,7 @@ index 0960d122dd..3371de0968 100644
                                           bool useCache)
  {
    if (path.empty())
-@@ -362,7 +379,8 @@ void CGUILargeTextureManager::QueueImage(const std::string& path,
+@@ -385,7 +402,8 @@ void CGUILargeTextureManager::QueueImage(const std::string& path,
    {
      CLargeTexture *image = it->second;
      if (image->GetPath() == path && image->GetTargetWidth() == width &&
@@ -182,7 +183,7 @@ index 0960d122dd..3371de0968 100644
      {
        image->AddRef();
        return; // already queued
-@@ -370,9 +388,10 @@ void CGUILargeTextureManager::QueueImage(const std::string& path,
+@@ -393,9 +411,10 @@ void CGUILargeTextureManager::QueueImage(const std::string& path,
    }
  
    // queue the item
@@ -195,27 +196,36 @@ index 0960d122dd..3371de0968 100644
    m_queued.emplace_back(jobID, image);
  }
  
+@@ -412,7 +431,7 @@ void CGUILargeTextureManager::StartVideoDecode()
+   m_videoWanted = std::make_shared<std::atomic<bool>>(true);
+   m_videoDecodeJob = CServiceBroker::GetJobManager()->AddJob(
+       new CImageLoader(image->GetPath(), image->GetTargetWidth(), image->GetTargetHeight(),
+-                       image->GetAspectRatio(), true, m_videoWanted),
++                       image->GetAspectRatio(), image->GetMipmap(), true, m_videoWanted),
+       this, CJob::PRIORITY_NORMAL);
+   it->first = m_videoDecodeJob;
+ }
 diff --git a/xbmc/GUILargeTextureManager.h b/xbmc/GUILargeTextureManager.h
-index 7279289601..f1236482e1 100644
+index 58489a39c2..7972e90457 100644
 --- a/xbmc/GUILargeTextureManager.h
 +++ b/xbmc/GUILargeTextureManager.h
-@@ -36,6 +36,7 @@ public:
+@@ -37,6 +37,7 @@ public:
                 unsigned int targetWidth,
                 unsigned int targetHeight,
                 CAspectRatio::AspectRatio aspectRatio,
 +               bool mipmap,
-                const bool useCache);
+                const bool useCache,
+                std::shared_ptr<const std::atomic<bool>> videoWanted = nullptr);
    ~CImageLoader() override;
- 
-@@ -52,6 +53,7 @@ private:
+@@ -60,6 +61,7 @@ private:
    unsigned int m_targetWidth; ///< target width of the image
    unsigned int m_targetHeight; ///< target height of the image
    CAspectRatio::AspectRatio m_aspectRatio; ///< aspect ratio mode of the image
 +  bool m_mipmap; ///< whether to generate mipmaps for the image
- };
- 
- /*!
-@@ -90,6 +92,7 @@ public:
+   //! Given to decode a video for an image that isn't cached, and true while the image is wanted
+   std::shared_ptr<const std::atomic<bool>> m_videoWanted;
+   bool m_needsVideoDecode{false};
+@@ -101,6 +103,7 @@ public:
     \param texture texture object to hold the resulting texture
     \param width target width of the image.
     \param height target height of the image.
@@ -223,7 +233,7 @@ index 7279289601..f1236482e1 100644
     \param firstRequest true if this is the first time we are requesting this texture
     \param useCache whether to load from image cache.
     \return true if the image exists, else false.
-@@ -100,6 +103,7 @@ public:
+@@ -111,6 +114,7 @@ public:
                  unsigned int width,
                  unsigned int height,
                  CAspectRatio::AspectRatio aspectRatio,
@@ -231,7 +241,7 @@ index 7279289601..f1236482e1 100644
                  bool firstRequest,
                  bool useCache = true);
  
-@@ -113,6 +117,7 @@ public:
+@@ -124,6 +128,7 @@ public:
     \param path path of the image to release.
     \param width target width of the image to release.
     \param height target height of the image to release.
@@ -239,7 +249,7 @@ index 7279289601..f1236482e1 100644
     \param immediately if set true the image is immediately unloaded once its reference count reaches zero
                        rather than being unloaded after a delay.
     */
-@@ -120,6 +125,7 @@ public:
+@@ -131,6 +136,7 @@ public:
                      unsigned int width,
                      unsigned int height,
                      CAspectRatio::AspectRatio aspectRatio,
@@ -247,7 +257,7 @@ index 7279289601..f1236482e1 100644
                      bool immediately = false);
  
    /*!
-@@ -151,7 +157,8 @@ private:
+@@ -162,7 +168,8 @@ private:
      explicit CLargeTexture(const std::string& path,
                             unsigned int targetWidth,
                             unsigned int targetHeight,
@@ -257,7 +267,7 @@ index 7279289601..f1236482e1 100644
      virtual ~CLargeTexture();
  
      void AddRef();
-@@ -165,6 +172,7 @@ private:
+@@ -176,6 +183,7 @@ private:
      unsigned int GetTargetWidth() const { return m_targetWidth; }
      unsigned int GetTargetHeight() const { return m_targetHeight; }
      CAspectRatio::AspectRatio GetAspectRatio() const { return m_aspectRatio; }
@@ -265,7 +275,7 @@ index 7279289601..f1236482e1 100644
  
    private:
      static const unsigned int TIME_TO_DELETE = 2000;
-@@ -175,6 +183,7 @@ private:
+@@ -186,6 +194,7 @@ private:
      unsigned int m_targetWidth;
      unsigned int m_targetHeight;
      CAspectRatio::AspectRatio m_aspectRatio;
@@ -273,14 +283,14 @@ index 7279289601..f1236482e1 100644
      unsigned int m_timeToDelete;
    };
  
-@@ -182,6 +191,7 @@ private:
+@@ -193,6 +202,7 @@ private:
                    unsigned int width,
                    unsigned int height,
                    CAspectRatio::AspectRatio aspectRatio,
 +                  bool mipmap,
                    bool useCache = true);
  
-   std::vector< std::pair<unsigned int, CLargeTexture *> > m_queued;
+   /*!
 diff --git a/xbmc/guilib/GUIControlFactory.cpp b/xbmc/guilib/GUIControlFactory.cpp
 index 6bd69615b6..ca4042b76a 100644
 --- a/xbmc/guilib/GUIControlFactory.cpp
@@ -384,3 +394,24 @@ index d4936a31f5..2ae9dc4260 100644
  TEST(TestGUIControlFactory, GetTextureSubpixel)
  {
    CGUITestComponent comp;
+diff --git a/xbmc/test/TestGUILargeTextureManager.cpp b/xbmc/test/TestGUILargeTextureManager.cpp
+index 97bff8fdd6..b052bf2738 100644
+--- a/xbmc/test/TestGUILargeTextureManager.cpp
++++ b/xbmc/test/TestGUILargeTextureManager.cpp
+@@ -123,14 +123,14 @@ protected:
+     CBlockingVideo& video{m_videos.emplace_back()};
+     CTextureArray texture;
+     m_gui->GetLargeTextureManager().GetImage(video.GetImage(), texture, 100, 100,
+-                                             CAspectRatio::KEEP, true, useCache);
++                                             CAspectRatio::KEEP, false, true, useCache);
+     return video;
+   }
+ 
+   void ReleaseVideo(const CBlockingVideo& video)
+   {
+     m_gui->GetLargeTextureManager().ReleaseImage(video.GetImage(), 100, 100, CAspectRatio::KEEP,
+-                                                 true);
++                                                 false, true);
+   }
+ 
+   CTestWinSystem m_winSystem;
