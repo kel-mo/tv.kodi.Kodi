@@ -1057,6 +1057,9 @@ modules:
         path: patches/kodi-drm-plane-test.patch
       - type: patch
         path: patches/kodi-drm-plane-teardown.patch
+      - type: patch
+        path: patches/kodi-nfs-pool-readahead.patch
+        use-git: true
       - type: file
         path: addon-list.txt
         dest: build/download/
