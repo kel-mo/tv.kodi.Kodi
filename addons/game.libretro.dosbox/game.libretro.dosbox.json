@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.dosbox",
-            "commit": "bf56e7bb79bbdfa3cacc5fe9037bae00ebe6f516"
+            "commit": "2c9539258641cc7fc495e19616d746221a47072c"
         },
         {
             "type": "file",
@@ -33,7 +33,7 @@
                 "cxxflags": "-g0"
             },
             "build-commands": [
-                "make -C libretro -f Makefile.libretro -j$FLATPAK_BUILDER_N_JOBS GIT_VERSION= platform=unix BUNDLED_SDL=1",
+                "make -C libretro -f Makefile -j$FLATPAK_BUILDER_N_JOBS GIT_VERSION= platform=unix",
                 "install -s -D -m 755 libretro/dosbox_libretro.so /app/lib/libretro/dosbox_libretro.so"
             ],
             "cleanup": [
@@ -42,27 +42,18 @@
             "sources": [
                 {
                     "type": "archive",
-                    "url": "https://github.com/libretro/dosbox-libretro/archive/a563bb5e9753f207d74e9d8c417d793b784fa4be.tar.gz",
-                    "sha256": "f25821af18acd6ca6598d2366e2d0d9bf901b1111f35142d99b815b238baa44d"
+                    "url": "https://github.com/libretro/dosbox-libretro/archive/dcdd358e67e0523b8ca520c90663759b7f5d5b38.tar.gz",
+                    "sha256": "013b34b1af880e6256fab85d407296d741fd72d59f34a033245e395423d5eca4"
                 },
                 {
-                    "type": "file",
-                    "url": "https://raw.githubusercontent.com/kodi-game/game.libretro.dosbox/3fd7051a56ddc705c5a79ae596b333d1901438e2/depends/common/dosbox/0001-Build-the-objects-after-all-bundled-deps.patch",
-                    "sha256": "f94c7c923284994efbd7e99d11fee08eb469f949801073e67cfe2baece1439aa",
-                    "dest-filename": "0001-Build-the-objects-after-all-bundled-deps.patch"
+                    "type": "archive",
+                    "url": "https://github.com/libretro/libretro-common/archive/ae22debd425c33fe355ac2e51d9a140d7e8b3fa6.tar.gz",
+                    "sha256": "fd8775b3aad3d2a00e8ecc073cfc4d82bd43619ce75c639b93f60950fb6c1e36",
+                    "dest": "libretro/libretro-common"
                 },
                 {
-                    "type": "file",
-                    "url": "https://raw.githubusercontent.com/kodi-game/game.libretro.dosbox/3fd7051a56ddc705c5a79ae596b333d1901438e2/depends/common/dosbox/0002-Touch-mpg123-s-autotools-files-before-configuring-it.patch",
-                    "sha256": "0474025a0750b060a8ca14d205c609d12bcb10b3ddbd92e0070f7f507ea75a45",
-                    "dest-filename": "0002-Touch-mpg123-s-autotools-files-before-configuring-it.patch"
-                },
-                {
-                    "type": "shell",
-                    "commands": [
-                        "patch -p1 < 0001-Build-the-objects-after-all-bundled-deps.patch",
-                        "patch -p1 < 0002-Touch-mpg123-s-autotools-files-before-configuring-it.patch"
-                    ]
+                    "type": "patch",
+                    "path": "../../patches/libretro-dosbox-mt32-no-rom-folder.patch"
                 }
             ]
         }
