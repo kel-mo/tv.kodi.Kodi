@@ -422,12 +422,12 @@ index bfb89ebd03..3a64a36267 100644
 --- a/xbmc/guilib/test/CMakeLists.txt
 +++ b/xbmc/guilib/test/CMakeLists.txt
 @@ -1,4 +1,5 @@
--set(SOURCES TestGUIControlFactory.cpp
+-set(SOURCES TestGUIControl.cpp
 +set(SOURCES TestFFmpegImage.cpp
-+            TestGUIControlFactory.cpp
++            TestGUIControl.cpp
+             TestGUIControlFactory.cpp
              TestGUIControlGroup.cpp
              TestGamesGUIInfo.cpp
-             TestGUIFixedListContainer.cpp
 diff --git a/xbmc/guilib/test/TestFFmpegImage.cpp b/xbmc/guilib/test/TestFFmpegImage.cpp
 new file mode 100644
 index 0000000000..2a6fcbaeeb
