@@ -42,18 +42,14 @@
             "sources": [
                 {
                     "type": "archive",
-                    "url": "https://github.com/libretro/dosbox-libretro/archive/dcdd358e67e0523b8ca520c90663759b7f5d5b38.tar.gz",
-                    "sha256": "013b34b1af880e6256fab85d407296d741fd72d59f34a033245e395423d5eca4"
+                    "url": "https://github.com/libretro/dosbox-libretro/archive/db95393f0e98d3dfa49f2d23eba55eec80c57e99.tar.gz",
+                    "sha256": "ecb2d2db93d5503d5cb0ea6bd137b321260bc7300e9bb430a46793cc59df1977"
                 },
                 {
                     "type": "archive",
                     "url": "https://github.com/libretro/libretro-common/archive/ae22debd425c33fe355ac2e51d9a140d7e8b3fa6.tar.gz",
                     "sha256": "fd8775b3aad3d2a00e8ecc073cfc4d82bd43619ce75c639b93f60950fb6c1e36",
                     "dest": "libretro/libretro-common"
-                },
-                {
-                    "type": "patch",
-                    "path": "../../patches/libretro-dosbox-mt32-no-rom-folder.patch"
                 }
             ]
         }
