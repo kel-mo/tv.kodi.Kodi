@@ -984,6 +984,8 @@ modules:
       - *kodi-source
       - type: patch
         path: patches/kodi.sh.in.patch
+      - type: patch
+        path: patches/kodi-script-test-kept-runs.patch
       - type: file
         path: addon-list.txt
         dest: build/download/

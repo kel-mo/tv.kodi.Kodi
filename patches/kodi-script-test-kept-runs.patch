@@ -1,0 +1,40 @@
+From 7ee8a556ddbe9cea1e83834d6d9c1868dc4a6b97 Mon Sep 17 00:00:00 2001
+From: Daniel Golle <daniel@makrotopia.org>
+Date: Fri, 25 Dec 2026 18:51:57 +0000
+Subject: [PATCH] [test] Wait for a stopped script's kept runs to end
+
+AScriptsKeptThreadsAreKnownByItsPathOnceARunAlongsideEnds expected the
+invoker of each kept run to be told to stop. CLanguageInvokerThread::stop()
+lets the idle thread go before it reads the invoker's state, and since
+a35da4207e0d ("[test] Let the waiting invoker's execution end as a Python
+one's does") the waiting invoker reaches InvokerStateExecutionDone as its
+thread ends, so the stop skips it whenever the thread gets there first. The
+test now waits for each kept run to end, and checks that no other run's
+invoker was told to stop.
+---
+ xbmc/interfaces/test/TestScriptInvocationManager.cpp | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/xbmc/interfaces/test/TestScriptInvocationManager.cpp b/xbmc/interfaces/test/TestScriptInvocationManager.cpp
+index a60e0052cf..e15cfa96ca 100644
+--- a/xbmc/interfaces/test/TestScriptInvocationManager.cpp
++++ b/xbmc/interfaces/test/TestScriptInvocationManager.cpp
+@@ -450,9 +450,13 @@ TEST_F(TestScriptInvocationManager, AScriptsKeptThreadsAreKnownByItsPathOnceARun
+ 
+   EXPECT_TRUE(Manager().IsRunning(m_script));
+   EXPECT_TRUE(Manager().Stop(m_script));
++  for (const int id : ids)
++    EXPECT_TRUE(Manager().WaitForScript(id, TIMEOUT)) << id;
++  // An idle kept invoker isn't told to stop if its thread, let go, ends its execution first
++  const std::set<int> kept(ids.begin(), ids.end());
+   std::unique_lock lock(m_handler.m_runs.lock);
+-  EXPECT_EQ(std::set<int>(ids.begin(), ids.end()),
+-            std::set<int>(m_handler.m_runs.stopped.begin(), m_handler.m_runs.stopped.end()));
++  for (const int id : m_handler.m_runs.stopped)
++    EXPECT_TRUE(kept.contains(id)) << id;
+ }
+ 
+ // Each run of a script running at once is stopped, not only one
+-- 
+2.55.0
+
