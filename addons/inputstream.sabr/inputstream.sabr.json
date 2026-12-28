@@ -1,0 +1,48 @@
+{
+    "name": "inputstream.sabr",
+    "buildsystem": "cmake-ninja",
+    "config-opts": [
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DQUICKJS_SOURCE_DIR=/run/build/inputstream.sabr/quickjs",
+        "-DPACKAGE_ZIP=ON",
+        "-DCMAKE_INSTALL_PREFIX=/app/lib/kodi/addons",
+        "-DCMAKE_PREFIX_PATH=/app"
+    ],
+    "sources": [
+        {
+            "type": "git",
+            "url": "https://github.com/anxdpanic/inputstream.SABR",
+            "tag": "v22.1.4-beta1",
+            "commit": "e82f467b1e26185e02b35f863d0bfa0e9ac646bc",
+            "x-checker-data": {
+                "type": "git",
+                "tag-pattern": "^v(22\\.[\\d.]+(?:-beta\\d+)?)$"
+            }
+        },
+        {
+            "type": "shell",
+            "commands": [
+                "grep -q 6c05066a6b62b483e2ba0f83d7a16688c6958182b214bfd693529434cef84a9e cmake/QuickJS.cmake"
+            ]
+        },
+        {
+            "type": "archive",
+            "url": "https://github.com/quickjs-ng/quickjs/releases/download/v0.18.0/quickjs-amalgam.zip",
+            "sha256": "6c05066a6b62b483e2ba0f83d7a16688c6958182b214bfd693529434cef84a9e",
+            "strip-components": 0,
+            "dest": "quickjs"
+        },
+        {
+            "type": "file",
+            "path": "../../tools/gen-addon-metainfo.sh"
+        }
+    ],
+    "build-options": {
+        "no-debuginfo": true,
+        "cflags": "-g0",
+        "cxxflags": "-g0"
+    },
+    "post-install": [
+        "bash $FLATPAK_BUILDER_BUILDDIR/gen-addon-metainfo.sh inputstream.sabr"
+    ]
+}

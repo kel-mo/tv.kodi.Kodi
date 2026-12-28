@@ -102,6 +102,7 @@ imagedecoder.svg
 inputstream.adaptive
 inputstream.ffmpegdirect
 inputstream.rtmp
+inputstream.sabr
 peripheral.joystick
 peripheral.xarcade
 screensaver.asteroids

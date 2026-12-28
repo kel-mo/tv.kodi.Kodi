@@ -960,6 +960,7 @@ modules:
   - addons/inputstream.airplay/inputstream.airplay.json
   - addons/inputstream.ffmpegdirect/inputstream.ffmpegdirect.json
   - addons/inputstream.rtmp/inputstream.rtmp.json
+  - addons/inputstream.sabr/inputstream.sabr.json
   - addons/peripheral.joystick/peripheral.joystick.json
   - addons/peripheral.xarcade/peripheral.xarcade.json
   - addons/pvr.argustv/pvr.argustv.json
@@ -1649,6 +1650,11 @@ add-extensions:
     no-autodownload: false
   tv.kodi.Kodi.Addon.inputstream.rtmp:
     directory: lib/kodi/addons/inputstream.rtmp
+    bundle: true
+    autodelete: true
+    no-autodownload: false
+  tv.kodi.Kodi.Addon.inputstream.sabr:
+    directory: lib/kodi/addons/inputstream.sabr
     bundle: true
     autodelete: true
     no-autodownload: false
