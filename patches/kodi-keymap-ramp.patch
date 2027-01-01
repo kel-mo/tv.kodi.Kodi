@@ -1,4 +1,4 @@
-From 8b341a4777d5802d02c0ba4b61d79231e990cae3 Mon Sep 17 00:00:00 2001
+From 518619d223e86356154e753f344f0ec837f1ad98 Mon Sep 17 00:00:00 2001
 From: Kel Modderman <kelvmod@gmail.com>
 Date: Fri, 1 Jan 2027 17:02:31 +1000
 Subject: [PATCH] [input] Move the ramp for on/off axes to the keymap
@@ -13,11 +13,13 @@ gets the press at once.
 
 The value also no longer stays at 0.3 after the release, which kept
 lists scrolling and fast forward at 4x. An analog action sent by a short
-press of a trigger ends on the next frame.
+press of a trigger ends on the next frame, and the action queue keeps
+the press when its release follows.
 
 Assisted-by: Claude Code:claude-opus-5-6 (effort: xhigh)
 Assisted-by: Claude Code:claude-fable-5-2 (effort: xhigh)
 ---
+ xbmc/input/InputManager.cpp                   |  13 ++-
  .../joysticks/generic/FeatureHandling.cpp     |  21 +---
  .../joysticks/interfaces/IInputHandler.h      |  16 +++
  xbmc/input/keymaps/generic/KeyHandler.cpp     |  26 ++++-
@@ -26,8 +28,35 @@ Assisted-by: Claude Code:claude-fable-5-2 (effort: xhigh)
  .../input/keymaps/joysticks/KeymapHandler.cpp |  10 ++
  xbmc/input/keymaps/joysticks/KeymapHandler.h  |   3 +
  xbmc/input/keymaps/test/TestKeyHandler.cpp    | 102 +++++++++++++++++-
- 8 files changed, 172 insertions(+), 20 deletions(-)
+ 9 files changed, 182 insertions(+), 23 deletions(-)
 
+diff --git a/xbmc/input/InputManager.cpp b/xbmc/input/InputManager.cpp
+index 4097ac63d2..9e486bc403 100644
+--- a/xbmc/input/InputManager.cpp
++++ b/xbmc/input/InputManager.cpp
+@@ -334,12 +334,19 @@ void CInputManager::QueueAction(const CAction& action)
+ {
+   std::unique_lock lock(m_actionMutex);
+ 
+-  // Avoid dispatching multiple analog actions per frame with the same ID
++  // Avoid dispatching multiple analog actions per frame with the same ID, but keep a press when
++  // its release follows
+   if (action.IsAnalog())
+   {
++    const auto isRelease = [](const CAction& analogAction)
++    { return analogAction.GetAmount(0) == 0.0f && analogAction.GetAmount(1) == 0.0f; };
++
+     m_queuedActions.erase(std::remove_if(m_queuedActions.begin(), m_queuedActions.end(),
+-                                         [&action](const CAction& queuedAction)
+-                                         { return action.GetID() == queuedAction.GetID(); }),
++                                         [&](const CAction& queuedAction)
++                                         {
++                                           return action.GetID() == queuedAction.GetID() &&
++                                                  (!isRelease(action) || isRelease(queuedAction));
++                                         }),
+                           m_queuedActions.end());
+   }
+ 
 diff --git a/xbmc/input/joysticks/generic/FeatureHandling.cpp b/xbmc/input/joysticks/generic/FeatureHandling.cpp
 index ae2c6ac03c..331430ecb6 100644
 --- a/xbmc/input/joysticks/generic/FeatureHandling.cpp
