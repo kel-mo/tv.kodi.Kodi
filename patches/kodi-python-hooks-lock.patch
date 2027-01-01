@@ -1,0 +1,47 @@
+From 639317981ba5ef8d3bfadcba26a7f87b8fe54ed6 Mon Sep 17 00:00:00 2001
+From: da3dsoul <da3dsoul@gmail.com>
+Date: Fri, 16 Oct 2026 14:00:48 -0400
+Subject: [PATCH] Python: lock hooks while checking registered add-on instances
+
+IsAddonClassInstanceRegistered() walked the hooks map without
+hooksMutex while RegisterMe() and UnregisterMe() change it as scripts
+start and stop. Copy the hooks under the mutex and query them after
+releasing it, so the hook's own lock is never taken inside hooksMutex.
+---
+ xbmc/interfaces/python/LanguageHook.cpp | 12 ++++++++++--
+ 1 file changed, 10 insertions(+), 2 deletions(-)
+
+diff --git a/xbmc/interfaces/python/LanguageHook.cpp b/xbmc/interfaces/python/LanguageHook.cpp
+index b234df4f19..effea91e30 100644
+--- a/xbmc/interfaces/python/LanguageHook.cpp
++++ b/xbmc/interfaces/python/LanguageHook.cpp
+@@ -17,6 +17,7 @@
+ #include "utils/log.h"
+ 
+ #include <mutex>
++#include <vector>
+ 
+ namespace XBMCAddon
+ {
+@@ -90,9 +91,16 @@ namespace XBMCAddon
+ 
+     bool PythonLanguageHook::IsAddonClassInstanceRegistered(AddonClass* obj)
+     {
+-      for (const auto& iter : hooks)
++      std::vector<AddonClass::Ref<PythonLanguageHook>> snapshot;
+       {
+-        if (iter.second->HasRegisteredAddonClassInstance(obj))
++        std::unique_lock lock(hooksMutex);
++        for (const auto& iter : hooks)
++          snapshot.push_back(iter.second);
++      }
++
++      for (const auto& hook : snapshot)
++      {
++        if (hook->HasRegisteredAddonClassInstance(obj))
+           return true;
+       }
+       return false;
+-- 
+2.55.0
+

@@ -1062,6 +1062,8 @@ modules:
       - type: patch
         path: patches/kodi-nfs-pool-readahead.patch
         use-git: true
+      - type: patch
+        path: patches/kodi-python-hooks-lock.patch
       - type: file
         path: addon-list.txt
         dest: build/download/
