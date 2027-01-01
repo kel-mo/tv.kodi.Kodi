@@ -15,8 +15,8 @@
     "sources": [
         {
             "type": "git",
-            "url": "https://github.com/kel-mo/game.libretro.supermodel",
-            "commit": "1bd8cd62dc95167ea4d51bba0ec0810737b76d94"
+            "url": "https://github.com/kodi-game/game.libretro.supermodel",
+            "commit": "3e703b9f33844bfe84e4b993af32675aaaf15348"
         },
         {
             "type": "file",
@@ -42,16 +42,8 @@
             "sources": [
                 {
                     "type": "archive",
-                    "url": "https://github.com/libretro/Libretro-Supermodel/archive/9b4aece23e968207b69dd662c0e5b7d2dbce39a9.tar.gz",
-                    "sha256": "adbc98b474dbb917883bef153ae749e0547259f07e4a995fea7c1c0a9ccdb754"
-                },
-                {
-                    "type": "patch",
-                    "path": "../../patches/libretro-supermodel-unix-version-script.patch"
-                },
-                {
-                    "type": "patch",
-                    "path": "../../patches/libretro-supermodel-unix-gles.patch"
+                    "url": "https://github.com/libretro/Libretro-Supermodel/archive/c5db6f6ce90f530ac9be25f9cdb9cd79254429a0.tar.gz",
+                    "sha256": "d79bb31406f8b6b31e37a2ac7c8f208f501fa17589dde9f72a04d1bee91754ed"
                 }
             ]
         }
