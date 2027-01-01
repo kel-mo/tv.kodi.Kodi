@@ -1,0 +1,296 @@
+{
+    "name": "game.libretro.vita3k",
+    "buildsystem": "cmake-ninja",
+    "build-options": {
+        "no-debuginfo": true,
+        "cflags": "-g0",
+        "cxxflags": "-g0"
+    },
+    "config-opts": [
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DPACKAGE_ZIP=ON",
+        "-DCMAKE_INSTALL_PREFIX=/app/lib/kodi/addons",
+        "-DCMAKE_PREFIX_PATH=/app"
+    ],
+    "sources": [
+        {
+            "type": "git",
+            "url": "https://github.com/kodi-game/game.libretro.vita3k",
+            "commit": "534e03943f82e682ea3898b19d96e7f2b8d3b8a6"
+        },
+        {
+            "type": "file",
+            "path": "../../tools/gen-addon-metainfo.sh"
+        }
+    ],
+    "modules": [
+        {
+            "name": "vita3k-ffmpeg",
+            "build-options": {
+                "no-debuginfo": true,
+                "cflags": "-g0",
+                "cxxflags": "-g0",
+                "prefix": "/app/lib/vita3k-ffmpeg"
+            },
+            "config-opts": [
+                "--enable-pic",
+                "--enable-runtime-cpudetect",
+                "--disable-autodetect",
+                "--disable-debug",
+                "--disable-doc",
+                "--disable-programs",
+                "--disable-everything",
+                "--enable-decoder=aac,aac_latm,atrac3,atrac3p,atrac9,mp3,pcm_s16le,pcm_s8,h264,mpeg4,mpeg2video,mjpeg,mjpegb",
+                "--enable-encoder=pcm_s16le,ffv1,mpeg4,mjpeg",
+                "--enable-muxer=avi",
+                "--enable-demuxer=h264,m4v,mp3,mpegvideo,mpegps,mjpeg,mov,avi,aac,pmp,oma,pcm_s16le,pcm_s8,wav",
+                "--enable-parser=h264,mpeg4video,mpegaudio,mpegvideo,mjpeg,aac,aac_latm",
+                "--enable-protocol=file",
+                "--enable-bsf=mjpeg2jpeg"
+            ],
+            "cleanup": [
+                "/lib/vita3k-ffmpeg"
+            ],
+            "sources": [
+                {
+                    "type": "archive",
+                    "url": "https://github.com/FFmpeg/FFmpeg/archive/refs/tags/n7.1.6.tar.gz",
+                    "sha256": "49aad8687dbbe198ddedff319716fc6e2bbff34e8ed20b633c6ff174abaabc90",
+                    "x-checker-data": {
+                        "type": "anitya",
+                        "project-id": 5405,
+                        "stable-only": true,
+                        "versions": {
+                            ">=": "7.1",
+                            "<": "7.2"
+                        },
+                        "url-template": "https://github.com/FFmpeg/FFmpeg/archive/refs/tags/n$version.tar.gz"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "libretro-vita3k",
+            "buildsystem": "simple",
+            "build-options": {
+                "no-debuginfo": true,
+                "cflags": "-g0",
+                "cxxflags": "-g0",
+                "append-path": "/usr/lib/sdk/llvm22/bin",
+                "append-ld-library-path": "/usr/lib/sdk/llvm22/lib",
+                "env": {
+                    "CC": "clang",
+                    "CXX": "clang++"
+                }
+            },
+            "build-commands": [
+                "for f in version.h version_major.h; do diff -I VERSION_MICRO external/ffmpeg/include/libavcodec/$f /app/lib/vita3k-ffmpeg/include/libavcodec/$f || exit 1; done",
+                "echo 9180b972a38d5c6273be5b77d460770db16ce3ad17474981527d08383a77a830  external/ffmpeg/ffmpeg.patch | sha256sum -c",
+                "mkdir -p build/external/ffmpeg && touch build/external/ffmpeg.zip && ln -s /app/lib/vita3k-ffmpeg/lib build/external/ffmpeg/lib",
+                "cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_LINKER_TYPE=LLD -DVITA3K_FORCE_CUSTOM_BOOST=ON -Wno-dev",
+                "cmake --build build --target vita3k_libretro -j$FLATPAK_BUILDER_N_JOBS",
+                "install -Dm755 build/lib/vita3k_libretro.so /app/lib/libretro/vita3k_libretro.so",
+                "llvm-strip /app/lib/libretro/vita3k_libretro.so"
+            ],
+            "cleanup": [
+                "/lib/libretro"
+            ],
+            "sources": [
+                {
+                    "type": "archive",
+                    "url": "https://github.com/WizzardSK/vita3k-libretro/archive/12d8261233a3812ab544aea2a30e14bed4e10b50.tar.gz",
+                    "sha256": "7e2180d4607a66476caa4a1e3747280c14911eb5727ca6935f637dc6929f84c4"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/Vita3K/LibAtrac9/archive/82767fe38823c32536726ea798f392b0b49e66b9.tar.gz",
+                    "sha256": "cc626f59e4b778f9684fc39afe9147ce1adf158c4fb7eeeb456ba1a14f597f23",
+                    "dest": "external/LibAtrac9"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/KhronosGroup/SPIRV-Cross/archive/d8e3e2b141b8c8a167b2e3984736a6baacff316c.tar.gz",
+                    "sha256": "18e4abb4ae97451c3d90bb23eb1c22859c8ef08bd5d8d3ec09e035846bbf6556",
+                    "dest": "external/SPIRV-Cross"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/YaaZ/VulkanMemoryAllocator-Hpp/archive/3843082eaa6a6f67e6780715fcd602fc81942c9c.tar.gz",
+                    "sha256": "b7ea7e6a6a6d36bb873b41e812068a721c09bccd20b7140e007c0f53e79c8a6a",
+                    "dest": "external/VulkanMemoryAllocator-Hpp"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/KhronosGroup/Vulkan-Headers/archive/19725e4d48082fe78e26622b15d3080ccd54112b.tar.gz",
+                    "sha256": "3ae8d4a2cc8f3a570f586f845184e0e681f9fa306eafeba6d23360f2ea97c39d",
+                    "dest": "external/VulkanMemoryAllocator-Hpp/Vulkan-Headers"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/archive/c788c52156f3ef7bc7ab769cb03c110a53ac8fcb.tar.gz",
+                    "sha256": "7dacd2f5010f6e9c6a860d2767518b524c433912fcd38f8ff5681e6f40596c7a",
+                    "dest": "external/VulkanMemoryAllocator-Hpp/VulkanMemoryAllocator"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/Vita3K/ext-boost/archive/ff5f55bd97a93b23d6e5cb6d192290fb49b3f002.tar.gz",
+                    "sha256": "fdd7232307810106c09b7861369ec9bf61d738afee7b94fe68cb80f21efb7a57",
+                    "dest": "external/boost"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/aquynh/capstone/archive/022575848782a4801fd150fdbc927effcbca0864.tar.gz",
+                    "sha256": "1b0d7efa450e766c120a8dfcf9b539f1e120925fc1478fbe125d6d52bae0c506",
+                    "dest": "external/capstone"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/cameron314/concurrentqueue/archive/9afb99746f0f5fc94ac8aef737053ae0481ba8d1.tar.gz",
+                    "sha256": "057632d9aa0c381a353436d3f0ff4a58dea7bfb066dc756c5c44f8171647debb",
+                    "dest": "external/concurrentqueue"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/mozilla/cubeb/archive/4274d032355abe24cf6da0b35fad9b8122ea1f61.tar.gz",
+                    "sha256": "94e04a53bf7f635d1e0aaf24c365c00265ac92c529b722386990fb86c8be14be",
+                    "dest": "external/cubeb"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/Vita3K/dlmalloc/archive/e98f4ee160380d7c39dc1f04e7488bcf0770d391.tar.gz",
+                    "sha256": "ce07da2ef62a28d6fdd7211057e8794400ae1697b35981c6375c5bc2b8383b31",
+                    "dest": "external/dlmalloc"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/Vita3K/dynarmic/archive/86458a0bd369d63ba4c2ef812cacbb6c9080c065.tar.gz",
+                    "sha256": "660fe8b77f41599635253374b210133783a7c8f0e566b4053ac427bbdf5dd720",
+                    "dest": "external/dynarmic"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/Vita3K/ffmpeg-core/archive/eaf918c97e76d3fa7ec5bfea63a307fced559e76.tar.gz",
+                    "sha256": "25bfe6dd555ba261c978a4d5156040cb69bfc22d57139e743f267fedfd1adaa9",
+                    "dest": "external/ffmpeg"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/fmtlib/fmt/archive/1be298e1bd68957e4cd352e1f676f00e07dcfb57.tar.gz",
+                    "sha256": "d041f836d9b2a3c1c0fe3cce81ffe6a4a257028faa2f4af0dd20d7e58b493766",
+                    "dest": "external/fmt"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/KhronosGroup/glslang/archive/fc9889c889561c5882e83819dcaffef5ed45529b.tar.gz",
+                    "sha256": "d73a9ac1cf94ef36163ee81ad53308abf3abdfe1e2aad4d51b364baa1e68d8a9",
+                    "dest": "external/glslang"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/google/googletest/archive/52eb8108c5bdec04579160ae17225d66034bd723.tar.gz",
+                    "sha256": "745c55415660044610f7fcd3af7a6420d5de16a7dbb9ebfe2e131275676232be",
+                    "dest": "external/googletest"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/Vita3K/libfat16/archive/d9a890b712dcdb46d3d33230997efc59f5ad8d62.tar.gz",
+                    "sha256": "1c47e925adc685a4c42bbac5c11eba41dbcbbb94a63fe327dca786c42d929f8f",
+                    "dest": "external/libfat16"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/btzy/nativefiledialog-extended/archive/fc168e8605bfa51aaec22ab0c4e46b9de665a437.tar.gz",
+                    "sha256": "18308b71a84576a826519763367ea213c19de8fa37878e8a1935433598dbccb1",
+                    "dest": "external/nativefiledialog-extended"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/Vita3K/printf/archive/f08e577d31a8270a14e64603ff6bfdca614ff4d3.tar.gz",
+                    "sha256": "e05a28d6135842334db7d15bd46118c9afcc538d84f91b93deb1d9cedd86c2cb",
+                    "dest": "external/printf"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/Vita3K/psvpfstools/archive/e21df9a74852433f48d6593b8ef203dc7c424e05.tar.gz",
+                    "sha256": "e303780cf2d032c9d71f508a3e1ac1725bdae56e95b8da21c10d36df08ef2fd5",
+                    "dest": "external/psvpfstools"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/KorewaWatchful/libb64/archive/3896b7a74c70baed0e2f6039a1dbd723e5d5cc8f.tar.gz",
+                    "sha256": "5e8610e320a21b9af183645cb2ab91a5f955c5cf510c410557509512b4d8237f",
+                    "dest": "external/psvpfstools/libb64"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/KorewaWatchful/libzrif/archive/7d1e69bee7d2f08ea5754eff4463c041aacd49af.tar.gz",
+                    "sha256": "9f39c88b97d57eb57c63dbac4f80ca12c000c7ea861e6407d1668dd0d3a0c6d8",
+                    "dest": "external/psvpfstools/libzrif"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/Vita3K/psvpfsparser/archive/d14381f871a69009bd18b2aaec2213a6738bebba.tar.gz",
+                    "sha256": "85281bc4546c66f92e37b5066a4c99e4d391e23ff722dae29336b12cb1671239",
+                    "dest": "external/psvpfstools/psvpfsparser"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/zeux/pugixml/archive/c8033ce9d039e7f9d134877c363397b3cfe20816.tar.gz",
+                    "sha256": "4ae8941bc2c19e176c13153e5f53cefa8498aacab0063823b1efdebc719797d9",
+                    "dest": "external/pugixml"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/libsdl-org/SDL/archive/fa2c02bb6e21974a89ea9824bc53c9932abe5f9c.tar.gz",
+                    "sha256": "d246967187a4f37cc850608dbaf5cff9d1df4d731259903d25539755cdfcc657",
+                    "dest": "external/sdl"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/gabime/spdlog/archive/d6c93f38a08b4ea0f8ffcfd7f7857307d5d5c3fa.tar.gz",
+                    "sha256": "88368897008c2e946163fa2324bb9ff7a9e79dcbad32651ce743ccf97616111e",
+                    "dest": "external/spdlog"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/nothings/stb/archive/31c1ad37456438565541f4919958214b6e762fb4.tar.gz",
+                    "sha256": "e4e3bba9c572a4a4148373a914d88ea0f0d11de8cc2c66739926e7eca0223319",
+                    "dest": "external/stb"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/Vita3K/substitute/archive/319da6b563d8da689f3b9df2fbb839edd41a1943.tar.gz",
+                    "sha256": "e4adfab0aa724cb1cb910469f597b6d06e1dfed464a6222fc254b7bb4a8fb593",
+                    "dest": "external/substitute"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/vitasdk/vita-toolchain/archive/43fc1e3c686a1fc035eca583fdfeaa5e6419a61a.tar.gz",
+                    "sha256": "434d110fc2747600f2a84aa214267edfb962ed5b702a62f51f2743b5106e4bcc",
+                    "dest": "external/vita-toolchain"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/Cyan4973/xxHash/archive/e626a72bc2321cd320e953a0ccf1584cad60f363.tar.gz",
+                    "sha256": "34e71c085636fbc1726482996d92719d0a16e6a6097970ecf2990a27b3821162",
+                    "dest": "external/xxHash"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/jbeder/yaml-cpp/archive/56e3bb550c91fd7005566f19c079cb7a503223cf.tar.gz",
+                    "sha256": "b8e01ea231a96d6984b0795f225281d1e9989f40ccd589568a051450f41e9151",
+                    "dest": "external/yaml-cpp"
+                },
+                {
+                    "type": "shell",
+                    "commands": [
+                        "for d in dirent libadrenotools tracy; do mkdir -p external/$d; touch external/$d/unused; done"
+                    ]
+                }
+            ]
+        }
+    ],
+    "post-install": [
+        "bash $FLATPAK_BUILDER_BUILDDIR/gen-addon-metainfo.sh game.libretro.vita3k"
+    ]
+}

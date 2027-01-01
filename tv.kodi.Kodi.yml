@@ -949,6 +949,7 @@ modules:
   - addons/game.libretro.vbam/game.libretro.vbam.json
   - addons/game.libretro.vecx/game.libretro.vecx.json
   - addons/game.libretro.virtualjaguar/game.libretro.virtualjaguar.json
+  - addons/game.libretro.vita3k/game.libretro.vita3k.json
   - addons/game.libretro.xemu/game.libretro.xemu.json
   - addons/game.libretro.yabasanshiro/game.libretro.yabasanshiro.json
   - addons/game.libretro.yabause/game.libretro.yabause.json
@@ -1595,6 +1596,11 @@ add-extensions:
     no-autodownload: true
   tv.kodi.Kodi.Addon.game.libretro.virtualjaguar:
     directory: lib/kodi/addons/game.libretro.virtualjaguar
+    bundle: true
+    autodelete: true
+    no-autodownload: false
+  tv.kodi.Kodi.Addon.game.libretro.vita3k:
+    directory: lib/kodi/addons/game.libretro.vita3k
     bundle: true
     autodelete: true
     no-autodownload: false
