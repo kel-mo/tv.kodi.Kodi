@@ -1064,6 +1064,8 @@ modules:
         use-git: true
       - type: patch
         path: patches/kodi-python-hooks-lock.patch
+      - type: patch
+        path: patches/kodi-keymap-ramp.patch
       - type: file
         path: addon-list.txt
         dest: build/download/

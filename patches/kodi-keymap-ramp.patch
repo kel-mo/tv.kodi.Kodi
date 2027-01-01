@@ -1,0 +1,198 @@
+From d7662f4507e1bedee3c40a9531f63c463071c2f0 Mon Sep 17 00:00:00 2001
+From: Kel Modderman <kelvmod@gmail.com>
+Date: Fri, 1 Jan 2027 17:02:31 +1000
+Subject: [PATCH] [input] Move the ramp for on/off axes to the keymap
+
+An axis that only sends 0 or 1 is ramped from 0.3 to 1 over 1.5
+seconds. That gives the menus a slow start, but games got it as well: a
+D-pad that arrives as an axis was 0.75 seconds late in RPCS3.
+
+Now only analog keymap actions are ramped. That includes triggers that
+are plain buttons and sticks that only send 0 or 1, which weren't
+ramped before.
+
+The value also no longer stays at 0.3 after the release, which kept
+lists scrolling and fast forward at 4x.
+
+Assisted-by: Claude Code:claude-opus-5-6 (effort: xhigh)
+Assisted-by: Claude Code:claude-fable-5-2 (effort: xhigh)
+---
+ .../joysticks/generic/FeatureHandling.cpp     | 28 +-------------
+ .../input/joysticks/generic/FeatureHandling.h |  2 -
+ xbmc/input/keymaps/generic/KeyHandler.cpp     | 14 +++++++
+ xbmc/input/keymaps/generic/KeyHandler.h       |  1 +
+ xbmc/input/keymaps/test/TestKeyHandler.cpp    | 37 +++++++++++++++++++
+ 5 files changed, 53 insertions(+), 29 deletions(-)
+
+diff --git a/xbmc/input/joysticks/generic/FeatureHandling.cpp b/xbmc/input/joysticks/generic/FeatureHandling.cpp
+index ae2c6ac03c..75a02d573e 100644
+--- a/xbmc/input/joysticks/generic/FeatureHandling.cpp
++++ b/xbmc/input/joysticks/generic/FeatureHandling.cpp
+@@ -23,8 +23,6 @@ using namespace KODI;
+ using namespace JOYSTICK;
+ 
+ #define ANALOG_DIGITAL_THRESHOLD 0.5f
+-#define DISCRETE_ANALOG_RAMPUP_TIME_MS 1500
+-#define DISCRETE_ANALOG_START_VALUE 0.3f
+ 
+ // --- CJoystickFeature --------------------------------------------------------
+ 
+@@ -105,14 +103,6 @@ bool CScalarFeature::OnDigitalMotion(const CDriverPrimitive& source, bool bPress
+ 
+ bool CScalarFeature::OnAnalogMotion(const CDriverPrimitive& source, float magnitude)
+ {
+-  // Update activated status
+-  if (magnitude > 0.0f)
+-    m_bActivated = true;
+-
+-  // Update discrete status
+-  if (magnitude != 0.0f && magnitude != 1.0f)
+-    m_bDiscrete = false;
+-
+   // Feature must accept input to be considered handled
+   bool bHandled = AcceptsInput(magnitude > 0.0f);
+ 
+@@ -201,23 +191,7 @@ void CScalarFeature::ProcessDigitalMotion()
+ 
+ void CScalarFeature::ProcessAnalogMotion()
+ {
+-  float magnitude = m_analogState;
+-
+-  // Calculate time elapsed since motion began
+-  unsigned int elapsed = MotionTimeMs();
+-
+-  // If analog value is discrete, ramp up magnitude
+-  if (m_bActivated && m_bDiscrete)
+-  {
+-    if (elapsed < DISCRETE_ANALOG_RAMPUP_TIME_MS)
+-    {
+-      magnitude *= static_cast<float>(elapsed) / DISCRETE_ANALOG_RAMPUP_TIME_MS;
+-      if (magnitude < DISCRETE_ANALOG_START_VALUE)
+-        magnitude = DISCRETE_ANALOG_START_VALUE;
+-    }
+-  }
+-
+-  m_handler->OnButtonMotion(m_name, magnitude, elapsed);
++  m_handler->OnButtonMotion(m_name, m_analogState, MotionTimeMs());
+ }
+ 
+ // --- CAxisFeature ------------------------------------------------------------
+diff --git a/xbmc/input/joysticks/generic/FeatureHandling.h b/xbmc/input/joysticks/generic/FeatureHandling.h
+index eb9bea32cb..fd9e76f125 100644
+--- a/xbmc/input/joysticks/generic/FeatureHandling.h
++++ b/xbmc/input/joysticks/generic/FeatureHandling.h
+@@ -138,8 +138,6 @@ private:
+ 
+   // Analog state variables
+   float m_analogState = 0.0f; // The current magnitude
+-  float m_bActivated = false; // Set to true when first activated (magnitude > 0.0)
+-  bool m_bDiscrete = true; // Set to false when a non-discrete axis is detected
+ };
+ 
+ /*!
+diff --git a/xbmc/input/keymaps/generic/KeyHandler.cpp b/xbmc/input/keymaps/generic/KeyHandler.cpp
+index bc73402774..c8f60c7883 100644
+--- a/xbmc/input/keymaps/generic/KeyHandler.cpp
++++ b/xbmc/input/keymaps/generic/KeyHandler.cpp
+@@ -22,6 +22,8 @@ using namespace KODI;
+ using namespace KEYMAP;
+ 
+ #define DIGITAL_ANALOG_THRESHOLD 0.5f
++#define DISCRETE_ANALOG_RAMPUP_TIME_MS 1500
++#define DISCRETE_ANALOG_START_VALUE 0.3f
+ 
+ #define HOLD_TIMEOUT_MS 500
+ #define REPEAT_TIMEOUT_MS 50
+@@ -56,6 +58,9 @@ void CKeyHandler::Reset()
+ 
+ bool CKeyHandler::OnDigitalMotion(bool bPressed, unsigned int holdTimeMs)
+ {
++  // Digital keys don't ramp up
++  m_bDiscrete = false;
++
+   return OnAnalogMotion(bPressed ? 1.0f : 0.0f, holdTimeMs);
+ }
+ 
+@@ -65,6 +70,10 @@ bool CKeyHandler::OnAnalogMotion(float magnitude, unsigned int motionTimeMs)
+   if (m_magnitude == 0.0f && magnitude == 0.0f)
+     return false;
+ 
++  // Update discrete status
++  if (magnitude != 0.0f && magnitude != 1.0f)
++    m_bDiscrete = false;
++
+   // Get actions for the key
+   const auto& actionGroup = m_keymap->GetActions(m_keyName);
+   const int windowId = actionGroup.windowId;
+@@ -242,6 +251,11 @@ CAction CKeyHandler::ProcessAction(const KeymapAction& action,
+   else if (ACTION::CActionTranslator::IsAnalog(action.actionId))
+   {
+     bSendAction = true;
++
++    // If analog value is discrete, ramp up magnitude
++    if (m_bDiscrete && magnitude > 0.0f && holdTimeMs < DISCRETE_ANALOG_RAMPUP_TIME_MS)
++      magnitude = std::max(static_cast<float>(holdTimeMs) / DISCRETE_ANALOG_RAMPUP_TIME_MS,
++                           DISCRETE_ANALOG_START_VALUE);
+   }
+   else if (IsPressed(magnitude))
+   {
+diff --git a/xbmc/input/keymaps/generic/KeyHandler.h b/xbmc/input/keymaps/generic/KeyHandler.h
+index 90f4441bae..a6ce93aeb2 100644
+--- a/xbmc/input/keymaps/generic/KeyHandler.h
++++ b/xbmc/input/keymaps/generic/KeyHandler.h
+@@ -105,6 +105,7 @@ private:
+ 
+   // State variables
+   bool m_bHeld;
++  bool m_bDiscrete = true; // Set to false for digital keys and non-discrete axes
+   float m_magnitude;
+   unsigned int m_holdStartTimeMs;
+   unsigned int m_lastHoldTimeMs;
+diff --git a/xbmc/input/keymaps/test/TestKeyHandler.cpp b/xbmc/input/keymaps/test/TestKeyHandler.cpp
+index dfd8c534fb..c8391d7836 100644
+--- a/xbmc/input/keymaps/test/TestKeyHandler.cpp
++++ b/xbmc/input/keymaps/test/TestKeyHandler.cpp
+@@ -194,3 +194,40 @@ TEST_F(TestKeyHandler, AnalogMotionDispatchesContinuously)
+   for (const auto& action : m_listener.actions)
+     EXPECT_EQ(action.GetID(), ACTION_ANALOG_MOVE);
+ }
++
++TEST_F(TestKeyHandler, DiscreteMotionRampsAnalogAction)
++{
++  m_keymap.group.actions = {{ACTION_SCROLL_DOWN, "ScrollDown", 0, {}}};
++
++  m_handler.OnAnalogMotion(1.0f, 0);
++  m_handler.OnAnalogMotion(1.0f, 750);
++  m_handler.OnAnalogMotion(1.0f, 1500);
++  m_handler.OnAnalogMotion(0.0f, 0);
++  m_handler.OnAnalogMotion(0.0f, 0);
++
++  ASSERT_EQ(m_listener.actions.size(), 4u);
++  EXPECT_FLOAT_EQ(m_listener.actions[0].GetAmount(), 0.3f);
++  EXPECT_FLOAT_EQ(m_listener.actions[1].GetAmount(), 0.5f);
++  EXPECT_FLOAT_EQ(m_listener.actions[2].GetAmount(), 1.0f);
++  EXPECT_FLOAT_EQ(m_listener.actions[3].GetAmount(), 0.0f);
++}
++
++TEST_F(TestKeyHandler, DiscreteMotionSendsDigitalActionImmediately)
++{
++  m_handler.OnAnalogMotion(1.0f, 0);
++
++  ASSERT_EQ(m_listener.actions.size(), 1u);
++  EXPECT_EQ(m_listener.actions[0].GetID(), ACTION_MOVE_DOWN);
++}
++
++TEST_F(TestKeyHandler, DigitalMotionDoesNotRampAnalogAction)
++{
++  m_keymap.group.actions = {{ACTION_SCROLL_DOWN, "ScrollDown", 0, {}}};
++
++  m_handler.OnDigitalMotion(true, 0);
++  m_handler.OnDigitalMotion(true, 100);
++
++  ASSERT_EQ(m_listener.actions.size(), 2u);
++  EXPECT_FLOAT_EQ(m_listener.actions[0].GetAmount(), 1.0f);
++  EXPECT_FLOAT_EQ(m_listener.actions[1].GetAmount(), 1.0f);
++}
+-- 
+2.55.0
+
