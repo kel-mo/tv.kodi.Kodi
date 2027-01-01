@@ -1,4 +1,4 @@
-From 518619d223e86356154e753f344f0ec837f1ad98 Mon Sep 17 00:00:00 2001
+From 7f7aaa1ca03b0cfa0e7c7af77a438ef7601ca69f Mon Sep 17 00:00:00 2001
 From: Kel Modderman <kelvmod@gmail.com>
 Date: Fri, 1 Jan 2027 17:02:31 +1000
 Subject: [PATCH] [input] Move the ramp for on/off axes to the keymap
@@ -13,22 +13,22 @@ gets the press at once.
 
 The value also no longer stays at 0.3 after the release, which kept
 lists scrolling and fast forward at 4x. An analog action sent by a short
-press of a trigger ends on the next frame, and the action queue keeps
-the press when its release follows.
+press now ends at once on every key, and the action queue keeps the
+press when its release follows.
 
 Assisted-by: Claude Code:claude-opus-5-6 (effort: xhigh)
 Assisted-by: Claude Code:claude-fable-5-2 (effort: xhigh)
 ---
- xbmc/input/InputManager.cpp                   |  13 ++-
- .../joysticks/generic/FeatureHandling.cpp     |  21 +---
+ xbmc/input/InputManager.cpp                   |  13 +-
+ .../joysticks/generic/FeatureHandling.cpp     |  21 +--
  .../joysticks/interfaces/IInputHandler.h      |  16 +++
- xbmc/input/keymaps/generic/KeyHandler.cpp     |  26 ++++-
+ xbmc/input/keymaps/generic/KeyHandler.cpp     |  30 +++++
  xbmc/input/keymaps/generic/KeyHandler.h       |   2 +
- xbmc/input/keymaps/interfaces/IKeyHandler.h   |  12 +++
+ xbmc/input/keymaps/interfaces/IKeyHandler.h   |  12 ++
  .../input/keymaps/joysticks/KeymapHandler.cpp |  10 ++
  xbmc/input/keymaps/joysticks/KeymapHandler.h  |   3 +
- xbmc/input/keymaps/test/TestKeyHandler.cpp    | 102 +++++++++++++++++-
- 9 files changed, 182 insertions(+), 23 deletions(-)
+ xbmc/input/keymaps/test/TestKeyHandler.cpp    | 120 +++++++++++++++++-
+ 9 files changed, 205 insertions(+), 22 deletions(-)
 
 diff --git a/xbmc/input/InputManager.cpp b/xbmc/input/InputManager.cpp
 index 4097ac63d2..9e486bc403 100644
@@ -125,7 +125,7 @@ index f37af15de4..4436172953 100644
     * \brief An analog stick has moved
     *
 diff --git a/xbmc/input/keymaps/generic/KeyHandler.cpp b/xbmc/input/keymaps/generic/KeyHandler.cpp
-index bc73402774..a8711a5154 100644
+index bc73402774..70716d6a1b 100644
 --- a/xbmc/input/keymaps/generic/KeyHandler.cpp
 +++ b/xbmc/input/keymaps/generic/KeyHandler.cpp
 @@ -22,6 +22,8 @@ using namespace KODI;
@@ -137,7 +137,7 @@ index bc73402774..a8711a5154 100644
  
  #define HOLD_TIMEOUT_MS 500
  #define REPEAT_TIMEOUT_MS 50
-@@ -59,10 +61,21 @@ bool CKeyHandler::OnDigitalMotion(bool bPressed, unsigned int holdTimeMs)
+@@ -59,6 +61,15 @@ bool CKeyHandler::OnDigitalMotion(bool bPressed, unsigned int holdTimeMs)
    return OnAnalogMotion(bPressed ? 1.0f : 0.0f, holdTimeMs);
  }
  
@@ -153,14 +153,7 @@ index bc73402774..a8711a5154 100644
  bool CKeyHandler::OnAnalogMotion(float magnitude, unsigned int motionTimeMs)
  {
    // Don't send deactivation event more than once
--  if (m_magnitude == 0.0f && magnitude == 0.0f)
-+  const bool bActionActive =
-+      ACTION::CActionTranslator::IsAnalog(m_lastAction.GetID()) && m_lastAction.GetAmount() > 0.0f;
-+  if (m_magnitude == 0.0f && magnitude == 0.0f && !bActionActive)
-     return false;
- 
-   // Get actions for the key
-@@ -116,6 +129,17 @@ bool CKeyHandler::OnAnalogMotion(float magnitude, unsigned int motionTimeMs)
+@@ -116,6 +127,17 @@ bool CKeyHandler::OnAnalogMotion(float magnitude, unsigned int motionTimeMs)
      dispatchAction = ProcessActions(std::move(allActions), windowId, magnitude, holdTimeMs);
    }
  
@@ -178,6 +171,21 @@ index bc73402774..a8711a5154 100644
    // If specific action was sent last frame but not this one, send a release event
    if (dispatchAction.GetID() != m_lastAction.GetID())
    {
+@@ -133,6 +155,14 @@ bool CKeyHandler::OnAnalogMotion(float magnitude, unsigned int motionTimeMs)
+   {
+     m_actionHandler->OnAction(dispatchAction);
+     bHandled = true;
++
++    // A short press is only sent on release, so end it as well
++    if (ACTION::CActionTranslator::IsAnalog(dispatchAction.GetID()) &&
++        dispatchAction.GetAmount() > magnitude)
++    {
++      dispatchAction.ClearAmount();
++      m_actionHandler->OnAction(dispatchAction);
++    }
+   }
+ 
+   m_bHeld = bPressed;
 diff --git a/xbmc/input/keymaps/generic/KeyHandler.h b/xbmc/input/keymaps/generic/KeyHandler.h
 index 90f4441bae..9194247fa8 100644
 --- a/xbmc/input/keymaps/generic/KeyHandler.h
@@ -257,7 +265,7 @@ index 6bc1756b84..4ed89efea8 100644
                             float x,
                             float y,
 diff --git a/xbmc/input/keymaps/test/TestKeyHandler.cpp b/xbmc/input/keymaps/test/TestKeyHandler.cpp
-index dfd8c534fb..bafa2aafd0 100644
+index dfd8c534fb..d8aaa60716 100644
 --- a/xbmc/input/keymaps/test/TestKeyHandler.cpp
 +++ b/xbmc/input/keymaps/test/TestKeyHandler.cpp
 @@ -52,11 +52,13 @@ class CTestKeymapHandler : public IKeymapHandler
@@ -275,7 +283,7 @@ index dfd8c534fb..bafa2aafd0 100644
  private:
    std::string m_lastPressed;
  };
-@@ -194,3 +196,101 @@ TEST_F(TestKeyHandler, AnalogMotionDispatchesContinuously)
+@@ -194,3 +196,119 @@ TEST_F(TestKeyHandler, AnalogMotionDispatchesContinuously)
    for (const auto& action : m_listener.actions)
      EXPECT_EQ(action.GetID(), ACTION_ANALOG_MOVE);
  }
@@ -333,18 +341,36 @@ index dfd8c534fb..bafa2aafd0 100644
 +  EXPECT_TRUE(m_listener.actions.empty());
 +
 +  m_handler.OnDiscreteMotion(false, 0);
-+
-+  ASSERT_EQ(m_listener.actions.size(), 1u);
-+  EXPECT_EQ(m_listener.actions[0].GetID(), ACTION_SCROLL_DOWN);
-+  EXPECT_FLOAT_EQ(m_listener.actions[0].GetAmount(), 1.0f);
-+
-+  // The next frame ends the action
-+  m_handler.OnDiscreteMotion(false, 0);
 +  m_handler.OnDiscreteMotion(false, 0);
 +
 +  ASSERT_EQ(m_listener.actions.size(), 2u);
++  EXPECT_EQ(m_listener.actions[0].GetID(), ACTION_SCROLL_DOWN);
++  EXPECT_FLOAT_EQ(m_listener.actions[0].GetAmount(), 1.0f);
 +  EXPECT_EQ(m_listener.actions[1].GetID(), ACTION_SCROLL_DOWN);
 +  EXPECT_FLOAT_EQ(m_listener.actions[1].GetAmount(), 0.0f);
++}
++
++TEST_F(TestKeyHandler, ShortReleaseWithLongPressActionEndsAnalogAction)
++{
++  m_keymap.group.actions = {{ACTION_ANALOG_FORWARD, "AnalogFastForward", 0, {}},
++                            {ACTION_CONTEXT_MENU, "ContextMenu", 1000, {}}};
++
++  m_handler.OnDigitalMotion(true, 0);
++  m_handler.OnDigitalMotion(true, 100);
++  m_handler.OnDigitalMotion(false, 0);
++
++  // A stick can pass through the values below the threshold
++  m_handler.OnAnalogMotion(1.0f, 0);
++  m_handler.OnAnalogMotion(0.4f, 100);
++  m_handler.OnAnalogMotion(0.2f, 100);
++  m_handler.OnAnalogMotion(0.0f, 0);
++
++  ASSERT_EQ(m_listener.actions.size(), 4u);
++  for (size_t i = 0; i < m_listener.actions.size(); ++i)
++  {
++    EXPECT_EQ(m_listener.actions[i].GetID(), ACTION_ANALOG_FORWARD);
++    EXPECT_FLOAT_EQ(m_listener.actions[i].GetAmount(), i % 2 == 0 ? 1.0f : 0.0f);
++  }
 +}
 +
 +TEST_F(TestKeyHandler, DiscreteLongPressRampsAnalogAction)
