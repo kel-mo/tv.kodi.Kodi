@@ -1056,8 +1056,6 @@ modules:
       - type: patch
         path: patches/kodi-drm-plane-test.patch
       - type: patch
-        path: patches/kodi-drm-plane-teardown.patch
-      - type: patch
         path: patches/kodi-audio-osd-output-device.patch
       - type: patch
         path: patches/kodi-nfs-pool-readahead.patch
