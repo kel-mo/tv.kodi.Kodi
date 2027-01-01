@@ -1,35 +1,48 @@
-From 7f7aaa1ca03b0cfa0e7c7af77a438ef7601ca69f Mon Sep 17 00:00:00 2001
+From 2053f5e55e9e0fb3b590987eb41b746f0697b0aa Mon Sep 17 00:00:00 2001
 From: Kel Modderman <kelvmod@gmail.com>
-Date: Fri, 1 Jan 2027 17:02:31 +1000
-Subject: [PATCH] [input] Move the ramp for on/off axes to the keymap
+Date: Fri, 1 Jan 2027 22:09:54 +1000
+Subject: [PATCH 1/2] [input] Keep a short analog press when its release
+ follows
 
-An axis that only sends 0 or 1 is ramped from 0.3 to 1 over 1.5
-seconds. That gives the menus a slow start, but games got it as well: a
-D-pad that arrives as an axis was 0.75 seconds late in RPCS3.
+The action queue only kept the newest analog action with the same ID.
+When a press and its release arrived in the same frame, only the release
+was left, so the press was lost.
 
-Now the joystick code only reports that the axis is on/off, and the
-keymap code ramps analog actions while the key is held. Everything else
-gets the press at once.
-
-The value also no longer stays at 0.3 after the release, which kept
-lists scrolling and fast forward at 4x. An analog action sent by a short
-press now ends at once on every key, and the action queue keeps the
-press when its release follows.
+Now a release no longer replaces a press. Picture zoom, the text cursor
+and AirPlay volume take a step for every action, so they ignore the
+release.
 
 Assisted-by: Claude Code:claude-opus-5-6 (effort: xhigh)
 Assisted-by: Claude Code:claude-fable-5-2 (effort: xhigh)
 ---
- xbmc/input/InputManager.cpp                   |  13 +-
- .../joysticks/generic/FeatureHandling.cpp     |  21 +--
- .../joysticks/interfaces/IInputHandler.h      |  16 +++
- xbmc/input/keymaps/generic/KeyHandler.cpp     |  30 +++++
- xbmc/input/keymaps/generic/KeyHandler.h       |   2 +
- xbmc/input/keymaps/interfaces/IKeyHandler.h   |  12 ++
- .../input/keymaps/joysticks/KeymapHandler.cpp |  10 ++
- xbmc/input/keymaps/joysticks/KeymapHandler.h  |   3 +
- xbmc/input/keymaps/test/TestKeyHandler.cpp    | 120 +++++++++++++++++-
- 9 files changed, 205 insertions(+), 22 deletions(-)
+ xbmc/guilib/GUIEditControl.cpp       |  4 ++--
+ xbmc/input/InputManager.cpp          | 13 ++++++++++---
+ xbmc/network/AirTunesServer.cpp      |  3 +++
+ xbmc/pictures/GUIWindowSlideShow.cpp |  6 ++++--
+ 4 files changed, 19 insertions(+), 7 deletions(-)
 
+diff --git a/xbmc/guilib/GUIEditControl.cpp b/xbmc/guilib/GUIEditControl.cpp
+index 049df9970f..48eeb61232 100644
+--- a/xbmc/guilib/GUIEditControl.cpp
++++ b/xbmc/guilib/GUIEditControl.cpp
+@@ -145,7 +145,7 @@ bool CGUIEditControl::OnAction(const CAction &action)
+       return true;
+     }
+     else if (action.GetID() == ACTION_MOVE_LEFT ||
+-             action.GetID() == ACTION_CURSOR_LEFT)
++             (action.GetID() == ACTION_CURSOR_LEFT && action.GetAmount()))
+     {
+       if (m_cursorPos > 0)
+       {
+@@ -155,7 +155,7 @@ bool CGUIEditControl::OnAction(const CAction &action)
+       }
+     }
+     else if (action.GetID() == ACTION_MOVE_RIGHT ||
+-             action.GetID() == ACTION_CURSOR_RIGHT)
++             (action.GetID() == ACTION_CURSOR_RIGHT && action.GetAmount()))
+     {
+       if (m_cursorPos < m_text2.size())
+       {
 diff --git a/xbmc/input/InputManager.cpp b/xbmc/input/InputManager.cpp
 index 4097ac63d2..9e486bc403 100644
 --- a/xbmc/input/InputManager.cpp
@@ -57,6 +70,74 @@ index 4097ac63d2..9e486bc403 100644
                            m_queuedActions.end());
    }
  
+diff --git a/xbmc/network/AirTunesServer.cpp b/xbmc/network/AirTunesServer.cpp
+index 5757ad88f5..fc0cf075b5 100644
+--- a/xbmc/network/AirTunesServer.cpp
++++ b/xbmc/network/AirTunesServer.cpp
+@@ -229,6 +229,9 @@ bool CAirTunesServer::OnAction(const CAction &action)
+     case ACTION_VOLUME_DOWN:
+     case ACTION_MUTE:
+     {
++      if (!action.GetAmount())
++        break;
++
+       std::unique_lock lock(m_actionQueueLock);
+       m_actionQueue.push_back(action);
+       m_processActions.Set();
+diff --git a/xbmc/pictures/GUIWindowSlideShow.cpp b/xbmc/pictures/GUIWindowSlideShow.cpp
+index 9b8117ef26..5bf1802043 100644
+--- a/xbmc/pictures/GUIWindowSlideShow.cpp
++++ b/xbmc/pictures/GUIWindowSlideShow.cpp
+@@ -1193,11 +1193,13 @@ bool CGUIWindowSlideShow::OnAction(const CAction &action)
+     break;
+ 
+   case ACTION_ZOOM_OUT:
+-    Zoom(m_iZoomFactor - 1);
++    if (action.GetAmount())
++      Zoom(m_iZoomFactor - 1);
+     break;
+ 
+   case ACTION_ZOOM_IN:
+-    Zoom(m_iZoomFactor + 1);
++    if (action.GetAmount())
++      Zoom(m_iZoomFactor + 1);
+     break;
+ 
+   case ACTION_GESTURE_SWIPE_UP:
+-- 
+2.55.0
+
+
+From 96e57cbac5392b738dc1a91dd29a029f47a3b6c2 Mon Sep 17 00:00:00 2001
+From: Kel Modderman <kelvmod@gmail.com>
+Date: Fri, 1 Jan 2027 22:09:54 +1000
+Subject: [PATCH 2/2] [input] Move the ramp for on/off axes to the keymap
+
+An axis that only sends 0 or 1 is ramped from 0.3 to 1 over 1.5
+seconds. That gives the menus a slow start, but games got it as well: a
+D-pad that arrives as an axis was 0.75 seconds late in RPCS3.
+
+Now the joystick code only reports that the axis is on/off, and the
+keymap code ramps analog actions while the key is held. Everything else
+gets the press at once.
+
+The value also no longer stays at 0.3 after the release, which kept
+lists scrolling and fast forward at 4x. An analog action sent by a short
+press now ends at once on every key.
+
+Assisted-by: Claude Code:claude-opus-5-6 (effort: xhigh)
+Assisted-by: Claude Code:claude-fable-5-2 (effort: xhigh)
+---
+ .../joysticks/generic/FeatureHandling.cpp     |  21 +--
+ .../joysticks/interfaces/IInputHandler.h      |  16 +++
+ xbmc/input/keymaps/generic/KeyHandler.cpp     |  30 +++++
+ xbmc/input/keymaps/generic/KeyHandler.h       |   2 +
+ xbmc/input/keymaps/interfaces/IKeyHandler.h   |  12 ++
+ .../input/keymaps/joysticks/KeymapHandler.cpp |  10 ++
+ xbmc/input/keymaps/joysticks/KeymapHandler.h  |   3 +
+ xbmc/input/keymaps/test/TestKeyHandler.cpp    | 120 +++++++++++++++++-
+ 8 files changed, 195 insertions(+), 19 deletions(-)
+
 diff --git a/xbmc/input/joysticks/generic/FeatureHandling.cpp b/xbmc/input/joysticks/generic/FeatureHandling.cpp
 index ae2c6ac03c..331430ecb6 100644
 --- a/xbmc/input/joysticks/generic/FeatureHandling.cpp
