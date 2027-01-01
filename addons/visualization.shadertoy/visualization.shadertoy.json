@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/xbmc/visualization.shadertoy",
-            "commit": "3d2b45888698f8330009670b632e805aa7889736"
+            "commit": "4c7c4cb4456aca08ea71aaa43fde67ab2dc32302"
         },
         {
             "type": "file",

@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/xbmc/inputstream.rtmp",
-            "commit": "c30b1ac62be6142adf437cb07c160bdff5e0e3cb"
+            "commit": "fc6d37f77a8a8f223973cb5ab99c3446e9861105"
         },
         {
             "type": "file",

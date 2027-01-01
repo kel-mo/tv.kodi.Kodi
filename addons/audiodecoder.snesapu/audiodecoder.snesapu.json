@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/xbmc/audiodecoder.snesapu",
-            "commit": "26ada5078e8e16592a8288c2a3c856166b279ea6"
+            "commit": "c83d48abbede496deae3eb0b733a61fac22202cf"
         },
         {
             "type": "file",

@@ -5,7 +5,7 @@
         {
             "type": "git",
             "url": "https://github.com/xbmc/audiodecoder.timidity",
-            "commit": "859a4346748eed372f707f291809e0eb214b6da2"
+            "commit": "bfa47ba0fa1d2bce4aeae5b57bea3fe971c664d6"
         },
         {
             "type": "file",

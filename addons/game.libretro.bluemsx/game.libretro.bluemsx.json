@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.bluemsx",
-            "commit": "076373e1c337d025f35f42bf2893f24584956fc8"
+            "commit": "4fecb76e69ee78cc3a4839ad4e769a198c950676"
         },
         {
             "type": "file",

@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.lrps2",
-            "commit": "11407d8701d069927831ec7c80ceb02f1f315aee"
+            "commit": "a7479e38ff6328fdb77b0d0a0954bd4e187db0a3"
         },
         {
             "type": "patch",
