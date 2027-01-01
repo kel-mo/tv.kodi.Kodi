@@ -510,8 +510,8 @@ modules:
       - --disable-static
     sources:
       - type: archive
-        url: https://github.com/libimobiledevice/libplist/releases/download/2.9.0/libplist-2.9.0.tar.bz2
-        sha512: bba0dcec4f3880d461c08cc35dabf1ec9053b31276879ed0e69a38539a9698b210dcca3782674436005ca4189ed744814e1a5a59eb3013af7438d9c6db1a0f0c
+        url: https://github.com/libimobiledevice/libplist/releases/download/2.9.1/libplist-2.9.1.tar.bz2
+        sha512: 3eaff2fda7ef694c878a7bdcdbf4fd10b5340e5100f5874c98b92fa99152d21c6b1e3401ea06388174257f548c54620d849de973b26b97a8847a3637884109ae
         x-checker-data:
           type: github
           repo: libimobiledevice/libplist
