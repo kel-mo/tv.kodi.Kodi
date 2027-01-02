@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.flycast",
-            "commit": "4253a1c4a0d21191cdb6090d79ce537c01e186a3"
+            "commit": "454a4a58b2bad5b70ab4270a5c7b3a276bebe293"
         },
         {
             "type": "file",
@@ -54,7 +54,7 @@
                 },
                 {
                     "type": "file",
-                    "url": "https://raw.githubusercontent.com/kodi-game/game.libretro.flycast/4253a1c4a0d21191cdb6090d79ce537c01e186a3/depends/common/flycast/0001-Set-version-to-0.1.0.patch",
+                    "url": "https://raw.githubusercontent.com/kodi-game/game.libretro.flycast/454a4a58b2bad5b70ab4270a5c7b3a276bebe293/depends/common/flycast/0001-Set-version-to-0.1.0.patch",
                     "sha256": "2f19afadbe641e84d4da59ee32ad92b707ab12b22cda90b07da15786e2ff8ed7",
                     "dest-filename": "0001-Set-version-to-0.1.0.patch"
                 },

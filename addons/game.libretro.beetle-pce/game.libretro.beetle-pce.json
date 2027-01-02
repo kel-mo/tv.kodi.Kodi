@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.beetle-pce",
-            "commit": "aca2f5c54112e569882f506b8b93d2b3e6f70092"
+            "commit": "f70995fffc6320112293f5caf84c5dfdb60c77bd"
         },
         {
             "type": "file",

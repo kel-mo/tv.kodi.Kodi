@@ -16,7 +16,7 @@
         {
             "type": "git",
             "url": "https://github.com/kodi-game/game.libretro.beetle-psx",
-            "commit": "351827aa7e11b7de4529cc339a9c47b9a649f57f"
+            "commit": "e2adb2344db9f3f2d82852982604fae51109e091"
         },
         {
             "type": "file",
